@@ -1,3 +1,223 @@
 # news-mcp
 
-Work in progress.
+An [MCP](https://modelcontextprotocol.io) server that gives an AI assistant access to news from
+The Guardian and four Belgian news sites.
+
+- **The Guardian** (English), through the [Open Platform](https://open-platform.theguardian.com/)
+  API: search, latest articles per section, and full article text.
+- **VRT NWS, De Standaard, Het Nieuwsblad and Gazet van Antwerpen** (Dutch), through their public
+  RSS feeds: headlines, teasers, links and dates. The server does not fetch or scrape the
+  articles themselves. Paywalled items are marked as such.
+
+I built it to practise integration work against real upstreams: one adapter interface over a
+rate-limited JSON API and plain RSS/Atom feeds, with retries, client-side rate limiting, caching,
+clear errors and tests that never touch the network. See [Design notes](#design-notes).
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.13 itself if necessary.
+
+```powershell
+git clone <repository-url> news-mcp
+cd news-mcp
+uv sync
+```
+
+### Guardian API key
+
+The RSS sources work without any key. The Guardian tools need a free developer key:
+
+1. Register at <https://open-platform.theguardian.com/access/> and choose **Developer**.
+2. Put the key in the `GUARDIAN_API_KEY` environment variable of the MCP server, as in the client
+   configuration below.
+
+A developer key allows up to 1 call per second and 500 calls per day, and is for non-commercial
+use only. The Guardian lists some AI uses under its commercial terms, so check
+[its terms](https://www.theguardian.com/open-platform/terms-and-conditions) for your use.
+Without a key, the Guardian is listed as unavailable, and its tools return an error that
+explains how to set one up.
+
+## Using it from an MCP client
+
+### Claude Desktop
+
+Claude Desktop starts the server itself, as configured in `claude_desktop_config.json`. To
+open that file, go to **Settings → Developer → Edit Config**. On Windows it is
+`%APPDATA%\Claude\claude_desktop_config.json`. The Microsoft Store version keeps it under
+`%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\`.
+
+```json
+{
+  "mcpServers": {
+    "news": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "C:\\path\\to\\news-mcp",
+        "run",
+        "news-mcp"
+      ],
+      "env": {
+        "GUARDIAN_API_KEY": "your-key"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop afterwards. If the server doesn't show up, Claude Desktop may not find
+`uv` on its `PATH`. In that case, use the full path as `command`; `where.exe uv` prints it. The
+server's log is under **Settings → Developer**.
+
+### Claude Code
+
+Register the server with one command:
+
+```powershell
+claude mcp add news -e GUARDIAN_API_KEY=your-key -- uv --directory C:\path\to\news-mcp run news-mcp
+```
+
+## Tools
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `search_news` | `query`, `from_date`, `to_date` (YYYY-MM-DD), `section`, `page_size` (1–50, default 10) | Guardian articles matching the query, newest first, with the total number of matches. Only the Guardian can be searched. |
+| `get_article` | `id`: a Guardian article id or URL | The full article text, with headline, byline, date and word count. Guardian only. |
+| `latest_headlines` | `source` (`guardian`, `vrt`, `standaard`, `nieuwsblad`, `gva`), `section`, `limit` (1–50, default 10) | The newest items from one source, optionally from one section. |
+| `list_sources` | none | Each source with its language, capabilities, availability, and the section names it uses. |
+
+Section names differ per source:
+- Guardian sections are lowercase ids such as `world`, `politics` or `technology`.
+- The Belgian feeds use their own Dutch categories, such as `Binnenland`, `Economie en beurs` or
+  a town name.
+
+If a section isn't in the current feed, the error lists the sections that are, so the model can
+try again.
+
+All tools are read-only and return structured output. The resource `news://sources` holds the
+same data as `list_sources`, as JSON.
+
+## Example
+
+An illustrative, abridged exchange in Claude Desktop, using headlines from 15 December 2026:
+
+> **You:** What's on the Belgian news this evening, and does the Guardian have anything on Belgium?
+>
+> *Claude calls `latest_headlines(source="vrt", limit=5)`, `latest_headlines(source="standaard",
+> section="Binnenland", limit=5)` and `search_news(query="belgium", page_size=5)`.*
+>
+> **Claude:** VRT NWS leads with local news: Anzegem is moving all municipal services into one
+> building, and Grimbergen has launched a campaign against aggression towards council staff.
+> De Standaard's Binnenland section has the verdict in the Flor Bressers trial (subscriber
+> article). In the Guardian, the most recent Belgium story is … *(with links to each article)*
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GUARDIAN_API_KEY` | unset | Guardian Open Platform key. Without it, the Guardian tools are disabled. |
+| `GUARDIAN_RATE_PER_SEC` | `1` | Client-side limit on Guardian calls per second. |
+| `GUARDIAN_DAILY_LIMIT` | `500` | Guardian calls per UTC day before the server stops calling. |
+| `NEWS_MCP_RSS_TTL` | `120` | Seconds to cache a fetched RSS feed. |
+| `NEWS_MCP_SEARCH_TTL` | `300` | Seconds to cache Guardian search and latest results. |
+| `NEWS_MCP_ARTICLE_TTL` | `3600` | Seconds to cache a Guardian article. |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
+
+The server checks these at startup. An invalid value stops it with a message naming the
+variable.
+
+## Design notes
+
+**One adapter interface.** Every source implements `NewsSource` (`sources/base.py`), which
+provides `latest`, `search`, `get_article` and an `info` description of what it supports. The
+server routes by source id and doesn't know whether a source is an API or a feed. Adding a
+source means writing one adapter and adding a config entry.
+
+**Validation at the boundary.** Each adapter parses what its upstream sends into lenient
+Pydantic wire models. These ignore unknown fields, so additions upstream don't break anything.
+The adapter then converts them to strict output models: frozen, no extra fields, timezone-aware
+dates, real URLs.
+- A Guardian response that is missing a field becomes an "unexpected response shape" error
+  rather than a `KeyError`.
+- A feed item without a title, link or date is skipped and logged. The rest of the feed is still
+  returned.
+
+**Retries.** `UpstreamClient` (`upstream/client.py`) handles failed requests like this:
+- It retries 429, 500, 502, 503 and 504 responses, and connection errors and timeouts. It makes
+  up to three attempts with exponential backoff and full jitter: a random wait between 0 and
+  `min(8 s, 0.5 s × 2ⁿ)`. The jitter keeps clients that failed together from retrying together.
+- It follows a `Retry-After` header. If that asks for longer than the backoff cap, as a quota
+  reset would, the client reports the wait time instead of holding the tool call open.
+- It doesn't retry other 4xx responses, because a retry wouldn't change the outcome.
+- The timeout is 10 s per request, with 5 s to connect.
+
+**Rate limiting.** The Guardian client goes through a `RateLimiter` (`upstream/ratelimit.py`)
+that matches the developer key:
+- **Per second:** calls are spaced at least one second apart. Callers queue rather than fail.
+- **Per day:** a budget of 500 calls per UTC day. When it runs out, calls fail at once with a
+  clear message, because waiting would mean hours.
+- **Retries:** every attempt, retries included, goes through the limiter, so a burst of
+  failures can't push the client over the limit.
+- **Restarts:** the count is kept in memory and restarts with the process. It's a safety net,
+  not a copy of the Guardian's own counter.
+
+**Caching.** `LoadingCache` (`upstream/cache.py`) gets TTL expiry and LRU eviction from
+`cachetools`. It adds single flight: concurrent requests for the same missing key share one
+upstream call. That matters when the upstream allows one call per second.
+- Failed loads are not cached.
+- The Belgian publishers no longer offer per-section feeds without a login, so each RSS source
+  fetches its main feed once per TTL and filters by category locally.
+
+**Errors.** Expected failures raise a `NewsError` subclass, such as a missing key, an unknown
+section, a rate limit or an unavailable upstream. The server turns these into MCP tool errors
+whose messages say what to do next, so the model can correct itself. Anything unexpected is
+reported as a failed tool call and logged with its traceback, so a bad call never stops the
+server.
+
+**Logging.** Under stdio, stdout carries the protocol. The server therefore logs JSON lines to
+stderr only, and Ruff's `T20` rule bans `print`.
+- Each upstream request is logged with its source, path, status, attempt and duration.
+- Query strings are never logged, because they carry the API key. For the same reason, httpx's
+  own request logging is turned down to warnings.
+
+## Development
+
+```powershell
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+uv run ty check --error-on-warning
+```
+
+The tests never call the network. respx mocks every HTTP request, and any request without a
+mock fails the test. The fixtures come in two kinds:
+- **RSS fixtures** (`tests/fixtures/rss/`) are the real feeds as of 15 December 2026, trimmed to
+  five items each.
+- **Guardian fixtures** (`tests/fixtures/guardian/`) are hand-written in the documented response
+  format, because the Guardian's public test key no longer works.
+
+To record either kind again from the live upstreams:
+
+```powershell
+uv run python scripts/record_fixtures.py rss
+uv run python scripts/record_fixtures.py guardian   # needs GUARDIAN_API_KEY
+```
+
+CI (GitHub Actions) runs the same checks on Ubuntu and Windows with Python 3.13, and on Ubuntu
+with Python 3.14.
+
+## Roadmap
+
+These are not in the first version:
+- A "brief me on topic X" prompt that combines search and headlines.
+- Streamable HTTP transport, so the server can run remotely.
+- Topic tracking: remember topics and report what's new since last time.
+- More sources, such as French-language Belgian media (Le Soir, RTBF) and Belga.
+- Conditional requests (`ETag` / `If-Modified-Since`) for feeds that support them.
+- Searching across the cached RSS items.
+- A persistent cache that survives restarts.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). News content belongs to its publishers. This server only passes on
+what their public API and feeds provide, with links back to the original articles.
