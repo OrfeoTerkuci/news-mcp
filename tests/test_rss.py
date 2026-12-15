@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import respx
 
-from news_mcp.config import FEEDS, FeedConfig
+from news_mcp.config import DEFAULT_FEEDS, FeedConfig
 from news_mcp.errors import NotFoundError, UnsupportedOperationError, UpstreamError
 from news_mcp.models import SearchQuery
 from news_mcp.sources.rss import RssSource, parse_feed
@@ -13,7 +13,7 @@ from tests.conftest import FakeClock, read_fixture
 
 pytestmark = pytest.mark.anyio
 
-FEED_BY_ID = {feed.id: feed for feed in FEEDS}
+FEED_BY_ID = {feed.id: feed for feed in DEFAULT_FEEDS}
 VRT = FEED_BY_ID["vrt"]
 STANDAARD = FEED_BY_ID["standaard"]
 
@@ -28,7 +28,7 @@ def make_source(config: FeedConfig, clock: FakeClock) -> RssSource:
 
 
 class TestParseFeed:
-    @pytest.mark.parametrize("config", FEEDS, ids=lambda f: f.id)
+    @pytest.mark.parametrize("config", DEFAULT_FEEDS, ids=lambda f: f.id)
     def test_every_recorded_feed_parses(self, config: FeedConfig) -> None:
         headlines = parse_feed(feed_bytes(config), config)
         assert len(headlines) == 5

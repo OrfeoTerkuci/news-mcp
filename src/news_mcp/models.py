@@ -80,3 +80,13 @@ class SearchQuery(OutputModel):
     to_date: date | None = None
     section: str | None = None
     page_size: Annotated[int, Field(ge=1, le=50)] = 10
+
+
+class HeadlineList(OutputModel):
+    source: SourceId
+    section: str | None
+    items: list[Headline]
+
+
+class SourceList(OutputModel):
+    sources: list[SourceInfo]

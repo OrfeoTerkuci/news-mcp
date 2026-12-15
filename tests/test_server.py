@@ -1,0 +1,203 @@
+import json
+import logging
+from collections.abc import AsyncIterator
+
+import pytest
+import respx
+from mcp import Client
+from mcp.types import CallToolResult, TextContent, TextResourceContents
+
+from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, Settings
+from news_mcp.errors import ConfigError
+from news_mcp.log import JsonFormatter
+from news_mcp.server import create_server
+from tests.conftest import read_fixture
+
+pytestmark = pytest.mark.anyio
+
+STANDAARD = next(f for f in DEFAULT_FEEDS if f.id == "standaard")
+ARTICLE_ID = "world/2026/dec/14/belgium-example-coalition-talks"
+
+
+def settings(*, api_key: str | None = "test-key") -> Settings:
+    # A high rate keeps the limiter from sleeping between test requests.
+    return Settings(guardian_api_key=api_key, guardian_rate_per_sec=1000)
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[Client]:
+    async with Client(create_server(settings()), raise_exceptions=True) as c:
+        yield c
+
+
+@pytest.fixture
+async def keyless_client() -> AsyncIterator[Client]:
+    async with Client(create_server(settings(api_key=None)), raise_exceptions=True) as c:
+        yield c
+
+
+def error_text(result: CallToolResult) -> str:
+    assert result.is_error
+    block = result.content[0]
+    assert isinstance(block, TextContent)
+    return block.text
+
+
+async def test_lists_the_tools(client: Client) -> None:
+    tools = {t.name: t for t in (await client.list_tools()).tools}
+    assert set(tools) == {"search_news", "get_article", "latest_headlines", "list_sources"}
+    assert all(t.annotations is not None and t.annotations.read_only_hint for t in tools.values())
+    schema = tools["latest_headlines"].input_schema
+    assert schema["properties"]["source"]["$ref"] == "#/$defs/SourceId"
+    assert set(schema["$defs"]["SourceId"]["enum"]) == {
+        "guardian",
+        "vrt",
+        "standaard",
+        "nieuwsblad",
+        "gva",
+    }
+
+
+async def test_list_sources(client: Client) -> None:
+    result = await client.call_tool("list_sources", {})
+    assert not result.is_error
+    assert result.structured_content is not None
+    sources = {s["id"]: s for s in result.structured_content["sources"]}
+    assert set(sources) == {"guardian", "vrt", "standaard", "nieuwsblad", "gva"}
+    assert sources["guardian"]["capabilities"] == {"search": True, "full_text": True}
+    assert sources["vrt"]["capabilities"] == {"search": False, "full_text": False}
+
+
+async def test_sources_resource(client: Client) -> None:
+    result = await client.read_resource("news://sources")
+    content = result.contents[0]
+    assert isinstance(content, TextResourceContents)
+    assert content.mime_type == "application/json"
+    assert next(s["id"] for s in json.loads(content.text)) == "guardian"
+
+
+async def test_latest_headlines_from_rss(client: Client, respx_mock: respx.MockRouter) -> None:
+    respx_mock.get(STANDAARD.url).respond(200, content=read_fixture("rss", "standaard.xml"))
+    result = await client.call_tool(
+        "latest_headlines", {"source": "standaard", "section": "Binnenland", "limit": 3}
+    )
+    assert not result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["source"] == "standaard"
+    items = result.structured_content["items"]
+    assert [i["section"] for i in items] == ["Binnenland"]
+    assert items[0]["paywalled"] is True
+
+
+async def test_search_news(client: Client, respx_mock: respx.MockRouter) -> None:
+    respx_mock.get(f"{GUARDIAN_BASE_URL}/search").respond(
+        200, json=json.loads(read_fixture("guardian", "search.json"))
+    )
+    result = await client.call_tool("search_news", {"query": "belgium", "page_size": 2})
+    assert not result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["total"] == 2841
+    assert result.structured_content["items"][0]["id"] == ARTICLE_ID
+
+
+async def test_get_article(client: Client, respx_mock: respx.MockRouter) -> None:
+    respx_mock.get(f"{GUARDIAN_BASE_URL}/{ARTICLE_ID}").respond(
+        200, json=json.loads(read_fixture("guardian", "item.json"))
+    )
+    result = await client.call_tool("get_article", {"id": ARTICLE_ID})
+    assert not result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["body_text"].startswith("This body text")
+
+
+async def test_missing_key_is_a_readable_tool_error(keyless_client: Client) -> None:
+    result = await keyless_client.call_tool("search_news", {"query": "belgium"})
+    assert "GUARDIAN_API_KEY" in error_text(result)
+
+
+async def test_rss_works_without_a_key(
+    keyless_client: Client, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(STANDAARD.url).respond(200, content=read_fixture("rss", "standaard.xml"))
+    result = await keyless_client.call_tool("latest_headlines", {"source": "standaard"})
+    assert not result.is_error
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "message"),
+    [
+        ("search_news", {"query": "x", "page_size": 0}, "page_size"),
+        ("search_news", {"query": "x", "page_size": 51}, "page_size"),
+        (
+            "search_news",
+            {"query": "x", "from_date": "2026-12-15", "to_date": "2026-12-01"},
+            "from_date must be on or before to_date",
+        ),
+        ("search_news", {"query": "   "}, "Invalid search"),
+        ("search_news", {"query": "x", "from_date": "15/12/2026"}, "from_date"),
+        ("latest_headlines", {"source": "hln"}, "source"),
+        ("get_article", {"id": "search"}, "not a Guardian article id"),
+    ],
+)
+async def test_invalid_arguments(
+    client: Client, tool: str, arguments: dict[str, object], message: str
+) -> None:
+    result = await client.call_tool(tool, arguments)
+    assert message in error_text(result)
+
+
+async def test_unknown_section_suggests_others(
+    client: Client, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(STANDAARD.url).respond(200, content=read_fixture("rss", "standaard.xml"))
+    result = await client.call_tool("latest_headlines", {"source": "standaard", "section": "x"})
+    assert "Sections in it right now" in error_text(result)
+
+
+async def test_upstream_failure_is_a_tool_error(
+    client: Client, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(STANDAARD.url).respond(403)
+    result = await client.call_tool("latest_headlines", {"source": "standaard"})
+    assert "HTTP 403" in error_text(result)
+
+
+async def test_rss_source_rejects_get_article_style_calls(client: Client) -> None:
+    result = await client.call_tool("get_article", {"id": "https://www.standaard.be/x/1.html"})
+    assert "not a theguardian.com URL" in error_text(result)
+
+
+class TestSettings:
+    def test_defaults_match_the_developer_key(self) -> None:
+        s = Settings.from_env({})
+        assert (s.guardian_rate_per_sec, s.guardian_daily_limit) == (1.0, 500)
+        assert s.guardian_api_key is None
+        assert s.feeds == DEFAULT_FEEDS
+
+    def test_reads_env_and_ignores_the_rest(self) -> None:
+        s = Settings.from_env({"GUARDIAN_API_KEY": "k", "LOG_LEVEL": "debug", "feeds": "x"})
+        assert s.guardian_api_key is not None
+        assert s.guardian_api_key.get_secret_value() == "k"
+        assert s.log_level == "DEBUG"
+        assert s.feeds == DEFAULT_FEEDS
+
+    def test_key_is_hidden_in_repr(self) -> None:
+        assert "k3y" not in repr(Settings.from_env({"GUARDIAN_API_KEY": "k3y"}))
+
+    def test_blank_key_counts_as_missing(self) -> None:
+        assert Settings.from_env({"GUARDIAN_API_KEY": "  "}).guardian_api_key is None
+
+    def test_invalid_values_are_reported(self) -> None:
+        with pytest.raises(ConfigError, match="GUARDIAN_RATE_PER_SEC"):
+            Settings.from_env({"GUARDIAN_RATE_PER_SEC": "0"})
+
+
+def test_json_log_lines_carry_extra_fields() -> None:
+    record = logging.makeLogRecord(
+        {"name": "news_mcp.test", "levelname": "INFO", "msg": "hello %s", "args": ("you",)}
+    )
+    record.source = "vrt"
+    line = json.loads(JsonFormatter().format(record))
+    assert line["msg"] == "hello you"
+    assert line["source"] == "vrt"
+    assert line["level"] == "INFO"

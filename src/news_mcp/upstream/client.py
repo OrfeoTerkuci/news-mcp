@@ -8,15 +8,12 @@ from collections.abc import Awaitable, Callable, Mapping
 
 import httpx
 
-from news_mcp import __version__
+from news_mcp.config import HTTP_TIMEOUT, USER_AGENT
 from news_mcp.errors import RateLimitedError, UpstreamError, UpstreamUnavailableError
 from news_mcp.upstream.ratelimit import RateLimiter
 from news_mcp.upstream.retry import RetryPolicy, parse_retry_after
 
 logger = logging.getLogger(__name__)
-
-USER_AGENT = f"news-mcp/{__version__} (MCP server; python-httpx)"
-DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
 type QueryParams = Mapping[str, str | int]
 
@@ -40,7 +37,7 @@ class UpstreamClient:
         default_params: QueryParams | None = None,
         policy: RetryPolicy | None = None,
         limiter: RateLimiter | None = None,
-        timeout: httpx.Timeout = DEFAULT_TIMEOUT,
+        timeout: httpx.Timeout = HTTP_TIMEOUT,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         uniform: Callable[[float, float], float] = random.uniform,

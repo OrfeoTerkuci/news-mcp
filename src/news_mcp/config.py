@@ -1,12 +1,30 @@
-"""Configuration: the upstreams' fixed details.
+"""Configuration: settings from the environment, and the upstreams' fixed details."""
 
-Everything a deployment might change comes from the environment; see Settings.
-"""
-
+import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
+import httpx
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    ValidationError,
+    field_validator,
+)
+
+from news_mcp import __version__
+from news_mcp.errors import ConfigError
 from news_mcp.models import SourceId
+
+USER_AGENT = f"news-mcp/{__version__} (MCP server; python-httpx)"
+HTTP_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,7 +42,7 @@ class FeedConfig:
 
 # Checked on 15 Dec 2026. The Mediahuis per-section feeds (/rss/section/<id>)
 # now need a login, so each source uses its main feed and filters locally.
-FEEDS: tuple[FeedConfig, ...] = (
+DEFAULT_FEEDS: tuple[FeedConfig, ...] = (
     FeedConfig(
         id="vrt",
         name="VRT NWS",
@@ -71,6 +89,50 @@ FEEDS: tuple[FeedConfig, ...] = (
         ),
     ),
 )
+
+
+class Settings(BaseModel):
+    """What a deployment can change, read from environment variables.
+
+    Defaults match the Guardian developer key: 1 call per second, 500 per day.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+
+    guardian_api_key: SecretStr | None = Field(default=None, alias="GUARDIAN_API_KEY")
+    guardian_rate_per_sec: PositiveFloat = Field(default=1.0, alias="GUARDIAN_RATE_PER_SEC")
+    guardian_daily_limit: PositiveInt = Field(default=500, alias="GUARDIAN_DAILY_LIMIT")
+    rss_ttl: NonNegativeFloat = Field(default=120.0, alias="NEWS_MCP_RSS_TTL")
+    search_ttl: NonNegativeFloat = Field(default=300.0, alias="NEWS_MCP_SEARCH_TTL")
+    article_ttl: NonNegativeFloat = Field(default=3600.0, alias="NEWS_MCP_ARTICLE_TTL")
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
+        default="INFO", alias="LOG_LEVEL"
+    )
+    feeds: tuple[FeedConfig, ...] = Field(default=DEFAULT_FEEDS, exclude=True)
+    """Not read from the environment; tests and embedders can pass their own."""
+
+    @field_validator("guardian_api_key", mode="before")
+    @classmethod
+    def _blank_key_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_log_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
+        env_names = {f.alias for f in cls.model_fields.values() if f.alias is not None}
+        try:
+            return cls.model_validate({k: v for k, v in env.items() if k in env_names})
+        except ValidationError as exc:
+            problems = "; ".join(
+                f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in exc.errors()
+            )
+            raise ConfigError(f"Invalid configuration: {problems}") from exc
 
 
 GUARDIAN_BASE_URL = "https://content.guardianapis.com"

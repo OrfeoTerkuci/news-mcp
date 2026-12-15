@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx
 
-from news_mcp.config import FEEDS
+from news_mcp.config import DEFAULT_FEEDS
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 KEEP_ITEMS = 5
@@ -41,7 +41,7 @@ def trim_feed(xml: str, keep: int) -> str:
 def record_rss(client: httpx.Client) -> None:
     out = FIXTURES / "rss"
     out.mkdir(parents=True, exist_ok=True)
-    for feed in FEEDS:
+    for feed in DEFAULT_FEEDS:
         response = client.get(feed.url)
         response.raise_for_status()
         path = out / f"{feed.id}.xml"
