@@ -13,19 +13,27 @@ I built it to practise integration work against real upstreams: one adapter inte
 rate-limited JSON API and plain RSS/Atom feeds, with retries, client-side rate limiting, caching,
 clear errors and tests that never touch the network. See [Design notes](#design-notes).
 
-## Setup
+## Quick start
 
-You need [uv](https://docs.astral.sh/uv/). It installs Python 3.13 itself if necessary.
+You need [uv](https://docs.astral.sh/uv/). uvx downloads the server and runs it, with no clone
+and no virtual environment to manage, and installs Python 3.13 if necessary:
 
 ```powershell
-git clone <repository-url> news-mcp
-cd news-mcp
-uv sync
+uvx --from git+https://github.com/<user>/news-mcp news-mcp
 ```
+
+The server talks MCP over stdin and stdout, so on its own it just waits for a client. Register
+it with your MCP client as shown below.
+
+**No key needed to start.** Without a Guardian key, the server still runs, with the four
+Belgian sources:
+- `list_sources` shows the Guardian as unavailable and says why.
+- `search_news` and `get_article` return an error that explains how to set the key.
+- The server logs one warning at startup.
 
 ### Guardian API key
 
-The RSS sources work without any key. The Guardian tools need a free developer key:
+To enable the Guardian tools, get a free developer key:
 
 1. Register at <https://open-platform.theguardian.com/access/> and choose **Developer**.
 2. Put the key in the `GUARDIAN_API_KEY` environment variable of the MCP server, as in the client
@@ -34,8 +42,6 @@ The RSS sources work without any key. The Guardian tools need a free developer k
 A developer key allows up to 1 call per second and 500 calls per day, and is for non-commercial
 use only. The Guardian lists some AI uses under its commercial terms, so check
 [its terms](https://www.theguardian.com/open-platform/terms-and-conditions) for your use.
-Without a key, the Guardian is listed as unavailable, and its tools return an error that
-explains how to set one up.
 
 ## Using it from an MCP client
 
@@ -50,13 +56,8 @@ open that file, go to **Settings → Developer → Edit Config**. On Windows it 
 {
   "mcpServers": {
     "news": {
-      "command": "uv",
-      "args": [
-        "--directory",
-        "C:\\path\\to\\news-mcp",
-        "run",
-        "news-mcp"
-      ],
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/<user>/news-mcp", "news-mcp"],
       "env": {
         "GUARDIAN_API_KEY": "your-key"
       }
@@ -65,16 +66,29 @@ open that file, go to **Settings → Developer → Edit Config**. On Windows it 
 }
 ```
 
-Restart Claude Desktop afterwards. If the server doesn't show up, Claude Desktop may not find
-`uv` on its `PATH`. In that case, use the full path as `command`; `where.exe uv` prints it. The
-server's log is under **Settings → Developer**.
+Leave out the `env` block to run with the Belgian sources only. Restart Claude Desktop
+afterwards.
+
+If the server doesn't show up, Claude Desktop may not find `uvx` on its `PATH`. In that case,
+use the full path as `command`; `where.exe uvx` prints it. The server's log is under
+**Settings → Developer**.
 
 ### Claude Code
 
 Register the server with one command:
 
 ```powershell
-claude mcp add news -e GUARDIAN_API_KEY=your-key -- uv --directory C:\path\to\news-mcp run news-mcp
+claude mcp add news -e GUARDIAN_API_KEY=your-key -- uvx --from git+https://github.com/<user>/news-mcp news-mcp
+```
+
+### From a local checkout
+
+To run your own working copy instead, for development, point the client at it with `uv run`.
+The rest of the configuration stays the same:
+
+```json
+"command": "uv",
+"args": ["--directory", "C:\\path\\to\\news-mcp", "run", "news-mcp"]
 ```
 
 ## Tools
@@ -183,6 +197,9 @@ stderr only, and Ruff's `T20` rule bans `print`.
 ## Development
 
 ```powershell
+git clone https://github.com/<user>/news-mcp
+cd news-mcp
+uv sync
 uv run pytest
 uv run ruff check
 uv run ruff format --check
@@ -209,6 +226,7 @@ with Python 3.14.
 ## Roadmap
 
 These are not in the first version:
+- Publishing to PyPI, so `uvx news-mcp` works without the git URL.
 - A "brief me on topic X" prompt that combines search and headlines.
 - Streamable HTTP transport, so the server can run remotely.
 - Topic tracking: remember topics and report what's new since last time.
