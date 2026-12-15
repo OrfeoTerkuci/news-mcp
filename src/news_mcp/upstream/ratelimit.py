@@ -51,7 +51,6 @@ class RateLimiter:
         return self._used_today
 
     async def acquire(self) -> None:
-        """Wait for the next free slot, or raise if today's budget is spent."""
         async with self._lock:
             self._take_daily_slot()
             now = self._clock()

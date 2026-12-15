@@ -41,9 +41,7 @@ class FeedEntry(BaseModel):
 
 
 class RssSource:
-    """A news source backed by one RSS or Atom feed.
-
-    Publishers no longer offer per-section feeds without a login, so the whole
+    """Publishers no longer offer per-section feeds without a login, so the whole
     feed is fetched once per cache period and filtered by category locally.
     """
 

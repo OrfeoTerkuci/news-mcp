@@ -95,7 +95,7 @@ class UpstreamClient:
             )
             await self._sleep(delay)
 
-        raise AssertionError("unreachable: the loop returns or raises")  # pragma: no cover
+        raise AssertionError("unreachable: the loop returns or raises")
 
     async def aclose(self) -> None:
         await self._client.aclose()

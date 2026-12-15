@@ -30,7 +30,6 @@ class RetryPolicy:
             raise ValueError("delays must not be negative")
 
     def backoff(self, attempt: int, uniform: Callable[[float, float], float]) -> float:
-        """Return the delay after failed attempt ``attempt`` (1-based)."""
         ceiling = min(self.max_delay, self.base_delay * 2 ** (attempt - 1))
         return uniform(0.0, ceiling)
 

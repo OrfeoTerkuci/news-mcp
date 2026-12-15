@@ -19,11 +19,11 @@ class InvalidInputError(NewsError):
 
 
 class NotFoundError(NewsError):
-    """The requested item does not exist upstream."""
+    pass
 
 
 class UnsupportedOperationError(NewsError):
-    """The source cannot do what was asked, e.g. full-text search on an RSS feed."""
+    pass
 
 
 class RateLimitedError(NewsError):

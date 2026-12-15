@@ -78,9 +78,7 @@ class GuardianItemEnvelope(_WireModel):
 
 
 class GuardianSource:
-    """The Guardian Open Platform content API.
-
-    Constructed without a client when no API key is configured: the source is
+    """Constructed without a client when no API key is configured: the source is
     then listed as unavailable and every call explains how to get a key.
     """
 

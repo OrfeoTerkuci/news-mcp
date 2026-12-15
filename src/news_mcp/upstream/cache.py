@@ -37,7 +37,6 @@ class LoadingCache[V]:
         return len(self._entries)
 
     async def get_or_load(self, key: Hashable, load: Callable[[], Awaitable[V]]) -> V:
-        """Return the cached value for ``key``, calling ``load`` on a miss."""
         # One lookup, not `in` then `[]`: the entry could expire in between.
         try:
             cached = self._entries[key]
