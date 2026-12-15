@@ -1,5 +1,7 @@
 # news-mcp
 
+[![CI](https://github.com/OrfeoTerkuci/news-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/OrfeoTerkuci/news-mcp/actions/workflows/ci.yml)
+
 An [MCP](https://modelcontextprotocol.io) server that gives an AI assistant access to news from
 The Guardian and four Belgian news sites.
 
