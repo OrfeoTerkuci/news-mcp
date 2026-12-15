@@ -3,6 +3,7 @@
 Everything a deployment might change comes from the environment; see Settings.
 """
 
+import re
 from dataclasses import dataclass
 
 from news_mcp.models import SourceId
@@ -70,3 +71,19 @@ FEEDS: tuple[FeedConfig, ...] = (
         ),
     ),
 )
+
+
+GUARDIAN_BASE_URL = "https://content.guardianapis.com"
+GUARDIAN_KEY_URL = "https://open-platform.theguardian.com/access/"
+GUARDIAN_HOMEPAGE = "https://www.theguardian.com/"
+GUARDIAN_SECTIONS = (
+    "Guardian section ids, lowercase, e.g. world, uk-news, us-news, politics, business, "
+    "technology, environment, science, sport, football, culture, commentisfree."
+)
+GUARDIAN_HOSTS = frozenset({"www.theguardian.com", "theguardian.com"})
+GUARDIAN_SEARCH_FIELDS = "trailText,byline"
+GUARDIAN_ARTICLE_FIELDS = "headline,trailText,byline,bodyText,wordcount"
+
+# Content ids are lowercase slugs joined by slashes, e.g. "world/2026/dec/15/some-headline".
+# Checking this before a request also stops an id like "search" reaching another endpoint.
+GUARDIAN_ARTICLE_ID = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)+")

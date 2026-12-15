@@ -1,0 +1,27 @@
+{
+  "response": {
+    "status": "ok",
+    "userTier": "developer",
+    "total": 1,
+    "content": {
+      "id": "world/2026/dec/14/belgium-example-coalition-talks",
+      "type": "article",
+      "sectionId": "world",
+      "sectionName": "World news",
+      "webPublicationDate": "2026-12-14T17:05:12Z",
+      "webTitle": "Example: Belgian coalition talks resume",
+      "webUrl": "https://www.theguardian.com/world/2026/dec/14/belgium-example-coalition-talks",
+      "apiUrl": "https://content.guardianapis.com/world/2026/dec/14/belgium-example-coalition-talks",
+      "fields": {
+        "headline": "Belgian coalition talks resume after weekend break",
+        "trailText": "Hand-written fixture in the shape of the Open Platform item response",
+        "byline": "Example Reporter in Brussels",
+        "bodyText": "This body text is a placeholder. Re-record with scripts/record_fixtures.py guardian to replace it with a real, trimmed response.",
+        "wordcount": "21"
+      },
+      "isHosted": false,
+      "pillarId": "pillar/news",
+      "pillarName": "News"
+    }
+  }
+}

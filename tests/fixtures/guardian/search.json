@@ -1,0 +1,44 @@
+{
+  "response": {
+    "status": "ok",
+    "userTier": "developer",
+    "total": 2841,
+    "startIndex": 1,
+    "pageSize": 2,
+    "currentPage": 1,
+    "pages": 1421,
+    "orderBy": "newest",
+    "results": [
+      {
+        "id": "world/2026/dec/14/belgium-example-coalition-talks",
+        "type": "article",
+        "sectionId": "world",
+        "sectionName": "World news",
+        "webPublicationDate": "2026-12-14T17:05:12Z",
+        "webTitle": "Example: Belgian coalition talks resume",
+        "webUrl": "https://www.theguardian.com/world/2026/dec/14/belgium-example-coalition-talks",
+        "apiUrl": "https://content.guardianapis.com/world/2026/dec/14/belgium-example-coalition-talks",
+        "fields": {
+          "trailText": "<p>Hand-written fixture in the shape of the Open Platform <strong>search</strong> response</p>",
+          "byline": "Example Reporter in Brussels"
+        },
+        "isHosted": false,
+        "pillarId": "pillar/news",
+        "pillarName": "News"
+      },
+      {
+        "id": "business/2026/dec/13/example-port-of-antwerp-volumes",
+        "type": "article",
+        "sectionId": "business",
+        "sectionName": "Business",
+        "webPublicationDate": "2026-12-13T09:30:00Z",
+        "webTitle": "Example: Port of Antwerp-Bruges volumes",
+        "webUrl": "https://www.theguardian.com/business/2026/dec/13/example-port-of-antwerp-volumes",
+        "apiUrl": "https://content.guardianapis.com/business/2026/dec/13/example-port-of-antwerp-volumes",
+        "isHosted": false,
+        "pillarId": "pillar/news",
+        "pillarName": "News"
+      }
+    ]
+  }
+}
