@@ -21,6 +21,10 @@ dependencies = [
     "pydantic>=2.11",
 ]
 
+[project.urls]
+Repository = "https://github.com/orfeoterkuci/news-mcp"
+Issues = "https://github.com/orfeoterkuci/news-mcp/issues"
+
 [project.scripts]
 news-mcp = "news_mcp.server:main"
 

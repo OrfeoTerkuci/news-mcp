@@ -23,7 +23,7 @@ from news_mcp import __version__
 from news_mcp.errors import ConfigError
 from news_mcp.models import SourceId
 
-USER_AGENT = f"news-mcp/{__version__} (MCP server; python-httpx)"
+USER_AGENT = f"news-mcp/{__version__} (+https://github.com/orfeoterkuci/news-mcp)"
 HTTP_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
 

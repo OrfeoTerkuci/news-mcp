@@ -19,7 +19,7 @@ You need [uv](https://docs.astral.sh/uv/). uvx downloads the server and runs it,
 and no virtual environment to manage, and installs Python 3.13 if necessary:
 
 ```powershell
-uvx --from git+https://github.com/<user>/news-mcp news-mcp
+uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp
 ```
 
 The server talks MCP over stdin and stdout, so on its own it just waits for a client. Register
@@ -57,7 +57,7 @@ open that file, go to **Settings → Developer → Edit Config**. On Windows it 
   "mcpServers": {
     "news": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/<user>/news-mcp", "news-mcp"],
+      "args": ["--from", "git+https://github.com/orfeoterkuci/news-mcp", "news-mcp"],
       "env": {
         "GUARDIAN_API_KEY": "your-key"
       }
@@ -78,7 +78,7 @@ use the full path as `command`; `where.exe uvx` prints it. The server's log is u
 Register the server with one command:
 
 ```powershell
-claude mcp add news -e GUARDIAN_API_KEY=your-key -- uvx --from git+https://github.com/<user>/news-mcp news-mcp
+claude mcp add news -e GUARDIAN_API_KEY=your-key -- uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp
 ```
 
 ### From a local checkout
@@ -197,7 +197,7 @@ stderr only, and Ruff's `T20` rule bans `print`.
 ## Development
 
 ```powershell
-git clone https://github.com/<user>/news-mcp
+git clone https://github.com/orfeoterkuci/news-mcp
 cd news-mcp
 uv sync
 uv run pytest
