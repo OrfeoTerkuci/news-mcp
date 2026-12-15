@@ -1,12 +1,13 @@
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
 import respx
 from mcp import Client
 from mcp.types import CallToolResult, TextContent, TextResourceContents
 
+from news_mcp import server as server_module
 from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, Settings
 from news_mcp.errors import ConfigError
 from news_mcp.log import JsonFormatter
@@ -110,9 +111,29 @@ async def test_get_article(client: Client, respx_mock: respx.MockRouter) -> None
     assert result.structured_content["body_text"].startswith("This body text")
 
 
-async def test_missing_key_is_a_readable_tool_error(keyless_client: Client) -> None:
-    result = await keyless_client.call_tool("search_news", {"query": "belgium"})
-    assert "GUARDIAN_API_KEY" in error_text(result)
+class TestWithoutGuardianKey:
+    async def test_guardian_is_listed_as_unavailable(self, keyless_client: Client) -> None:
+        result = await keyless_client.call_tool("list_sources", {})
+        assert result.structured_content is not None
+        sources = {s["id"]: s for s in result.structured_content["sources"]}
+        assert sources["guardian"]["available"] is False
+        assert "GUARDIAN_API_KEY" in sources["guardian"]["notes"]
+        assert all(sources[i]["available"] for i in ("vrt", "standaard", "nieuwsblad", "gva"))
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments"),
+        [
+            ("search_news", {"query": "belgium"}),
+            ("get_article", {"id": ARTICLE_ID}),
+            ("latest_headlines", {"source": "guardian"}),
+        ],
+    )
+    async def test_guardian_tools_explain_how_to_set_the_key(
+        self, keyless_client: Client, tool: str, arguments: dict[str, object]
+    ) -> None:
+        text = error_text(await keyless_client.call_tool(tool, arguments))
+        assert "GUARDIAN_API_KEY" in text
+        assert "open-platform.theguardian.com" in text
 
 
 async def test_rss_works_without_a_key(
@@ -201,3 +222,57 @@ def test_json_log_lines_carry_extra_fields() -> None:
     assert line["msg"] == "hello you"
     assert line["source"] == "vrt"
     assert line["level"] == "INFO"
+
+
+class TestMain:
+    @pytest.fixture(autouse=True)
+    def _restore_logging(self) -> Iterator[None]:
+        root = logging.getLogger()
+        handlers, level = root.handlers[:], root.level
+        yield
+        root.handlers[:] = handlers
+        root.setLevel(level)
+
+    def run_main(self, monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> list[Settings]:
+        started: list[Settings] = []
+
+        class FakeServer:
+            def __init__(self, settings: Settings) -> None:
+                started.append(settings)
+
+            def run(self) -> None:
+                pass
+
+        for name in ("GUARDIAN_API_KEY", "GUARDIAN_RATE_PER_SEC", "LOG_LEVEL"):
+            monkeypatch.delenv(name, raising=False)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        monkeypatch.setattr(server_module, "create_server", FakeServer)
+        server_module.main()
+        return started
+
+    def test_starts_without_a_key_and_warns_once(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        started = self.run_main(monkeypatch, {})
+        assert len(started) == 1
+        assert started[0].guardian_api_key is None
+        lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+        warnings = [line for line in lines if line["level"] == "WARNING"]
+        assert len(warnings) == 1
+        assert "GUARDIAN_API_KEY" in warnings[0]["msg"]
+        assert capsys.readouterr().out == ""
+
+    def test_no_warning_with_a_key(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self.run_main(monkeypatch, {"GUARDIAN_API_KEY": "k"})
+        assert '"WARNING"' not in capsys.readouterr().err
+
+    def test_invalid_settings_stop_startup(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(SystemExit) as info:
+            self.run_main(monkeypatch, {"GUARDIAN_RATE_PER_SEC": "fast"})
+        assert info.value.code == 2
+        assert "GUARDIAN_RATE_PER_SEC" in capsys.readouterr().err
