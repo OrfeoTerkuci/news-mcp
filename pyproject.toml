@@ -14,6 +14,7 @@ classifiers = [
 ]
 dependencies = [
     "anyio>=4.9",
+    "cachetools>=8",
     "feedparser>=6.0.11",
     "httpx>=0.28",
     "mcp>=2.3,<3",
@@ -60,6 +61,9 @@ select = [
     "ARG",   # unused arguments
     "TC",    # typing-only imports
     "PT",    # pytest style
+]
+ignore = [
+    "TRY003", # error messages carry context for the model; a class per message is overkill
 ]
 
 [tool.ruff.lint.per-file-ignores]
