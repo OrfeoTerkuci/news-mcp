@@ -238,6 +238,12 @@ These are not in the first version:
 - Searching across the cached RSS items.
 - A persistent cache that survives restarts.
 
+## Contributing
+
+Maintained in my spare time; issues and PRs welcome, responses best-effort.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks, and [SECURITY.md](SECURITY.md) to
+report a vulnerability.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE). News content belongs to its publishers. This server only passes on

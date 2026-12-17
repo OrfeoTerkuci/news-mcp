@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a new tool, source or change.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste an API key**, even in an example. Use a placeholder such as `your-key`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The problem or use case, rather than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: How it could work. For a new source, link its API or feed and its terms of use.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
