@@ -209,11 +209,12 @@ uv run ty check --error-on-warning
 ```
 
 The tests never call the network. respx mocks every HTTP request, and any request without a
-mock fails the test. The fixtures come in two kinds:
-- **RSS fixtures** (`tests/fixtures/rss/`) are the real feeds as of 15 December 2026, trimmed to
-  five items each.
-- **Guardian fixtures** (`tests/fixtures/guardian/`) are hand-written in the documented response
-  format, because the Guardian's public test key no longer works.
+mock fails the test. The fixtures are real responses:
+- **RSS fixtures** (`tests/fixtures/rss/`) are the feeds as of 15 December 2026, trimmed to five
+  items each.
+- **Guardian fixtures** (`tests/fixtures/guardian/`) were recorded on 17 December 2026: a search,
+  an article with its body text shortened, and a not-found error. `empty_search.json` is the one
+  hand-written file, since a search with no results is hard to record on purpose.
 
 To record either kind again from the live upstreams:
 

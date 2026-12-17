@@ -2,42 +2,63 @@
   "response": {
     "status": "ok",
     "userTier": "developer",
-    "total": 2841,
+    "total": 25758,
     "startIndex": 1,
-    "pageSize": 2,
+    "pageSize": 3,
     "currentPage": 1,
-    "pages": 1421,
-    "orderBy": "newest",
+    "pages": 8586,
+    "orderBy": "relevance",
     "results": [
       {
-        "id": "world/2026/dec/14/belgium-example-coalition-talks",
+        "id": "world/2026/dec/03/ai-datacentres-europe-annual-pollution",
         "type": "article",
         "sectionId": "world",
         "sectionName": "World news",
-        "webPublicationDate": "2026-12-14T17:05:12Z",
-        "webTitle": "Example: Belgian coalition talks resume",
-        "webUrl": "https://www.theguardian.com/world/2026/dec/14/belgium-example-coalition-talks",
-        "apiUrl": "https://content.guardianapis.com/world/2026/dec/14/belgium-example-coalition-talks",
+        "webPublicationDate": "2026-12-03T05:00:44Z",
+        "webTitle": "AI boom in Europe could create as much annual pollution as Belgium",
+        "webUrl": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution",
+        "apiUrl": "https://content.guardianapis.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution",
         "fields": {
-          "trailText": "<p>Hand-written fixture in the shape of the Open Platform <strong>search</strong> response</p>",
-          "byline": "Example Reporter in Brussels"
+          "trailText": "Large-scale investigation finds planned datacentres would produce extra 116m tonnes of pollution a year",
+          "byline": "Ajit Niranjan, Nico Schmidt and Ella Joyner"
         },
         "isHosted": false,
         "pillarId": "pillar/news",
         "pillarName": "News"
       },
       {
-        "id": "business/2026/dec/13/example-port-of-antwerp-volumes",
+        "id": "football/2026/jul/11/belgium-golden-generation-football-daily-newsletter",
         "type": "article",
-        "sectionId": "business",
-        "sectionName": "Business",
-        "webPublicationDate": "2026-12-13T09:30:00Z",
-        "webTitle": "Example: Port of Antwerp-Bruges volumes",
-        "webUrl": "https://www.theguardian.com/business/2026/dec/13/example-port-of-antwerp-volumes",
-        "apiUrl": "https://content.guardianapis.com/business/2026/dec/13/example-port-of-antwerp-volumes",
+        "sectionId": "football",
+        "sectionName": "Football",
+        "webPublicationDate": "2026-07-11T12:44:07Z",
+        "webTitle": "Football Daily | Belgium and the End Of The Golden Generation Klaxon ",
+        "webUrl": "https://www.theguardian.com/football/2026/jul/11/belgium-golden-generation-football-daily-newsletter",
+        "apiUrl": "https://content.guardianapis.com/football/2026/jul/11/belgium-golden-generation-football-daily-newsletter",
+        "fields": {
+          "trailText": "In today’s Football Daily:goodbye to Belgium’s golden oldies",
+          "byline": "John Ashdown"
+        },
         "isHosted": false,
-        "pillarId": "pillar/news",
-        "pillarName": "News"
+        "pillarId": "pillar/sport",
+        "pillarName": "Sport"
+      },
+      {
+        "id": "football/2026/jul/01/belgium-senegal-2026-world-cup-last-32-match-report",
+        "type": "article",
+        "sectionId": "football",
+        "sectionName": "Football",
+        "webPublicationDate": "2026-07-01T22:58:29Z",
+        "webTitle": "Tielemans’ controversial late penalty caps Belgium comeback over Senegal",
+        "webUrl": "https://www.theguardian.com/football/2026/jul/01/belgium-senegal-2026-world-cup-last-32-match-report",
+        "apiUrl": "https://content.guardianapis.com/football/2026/jul/01/belgium-senegal-2026-world-cup-last-32-match-report",
+        "fields": {
+          "trailText": "Youri Tielemans scored twice, including a late equaliser and the extra-time winner from the penalty spot, as Belgium came from behind to beat Senegal 3-2 in Seattle",
+          "byline": "Ben Fisher at Seattle Stadium"
+        },
+        "isHosted": false,
+        "pillarId": "pillar/sport",
+        "pillarName": "Sport"
       }
     ]
   }

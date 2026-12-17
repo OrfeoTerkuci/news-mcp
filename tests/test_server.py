@@ -17,7 +17,7 @@ from tests.conftest import read_fixture
 pytestmark = pytest.mark.anyio
 
 STANDAARD = next(f for f in DEFAULT_FEEDS if f.id == "standaard")
-ARTICLE_ID = "world/2026/dec/14/belgium-example-coalition-talks"
+ARTICLE_ID = "world/2026/dec/03/ai-datacentres-europe-annual-pollution"
 
 
 def settings(*, api_key: str | None = "test-key") -> Settings:
@@ -94,10 +94,10 @@ async def test_search_news(client: Client, respx_mock: respx.MockRouter) -> None
     respx_mock.get(f"{GUARDIAN_BASE_URL}/search").respond(
         200, json=json.loads(read_fixture("guardian", "search.json"))
     )
-    result = await client.call_tool("search_news", {"query": "belgium", "page_size": 2})
+    result = await client.call_tool("search_news", {"query": "belgium", "page_size": 3})
     assert not result.is_error
     assert result.structured_content is not None
-    assert result.structured_content["total"] == 2841
+    assert result.structured_content["total"] == 25758
     assert result.structured_content["items"][0]["id"] == ARTICLE_ID
 
 
@@ -108,7 +108,7 @@ async def test_get_article(client: Client, respx_mock: respx.MockRouter) -> None
     result = await client.call_tool("get_article", {"id": ARTICLE_ID})
     assert not result.is_error
     assert result.structured_content is not None
-    assert result.structured_content["body_text"].startswith("This body text")
+    assert result.structured_content["body_text"].startswith("Europe\u2019s planned AI boom")
 
 
 class TestWithoutGuardianKey:

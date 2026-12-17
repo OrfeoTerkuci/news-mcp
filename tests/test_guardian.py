@@ -19,7 +19,7 @@ from tests.conftest import FakeClock, read_fixture
 
 pytestmark = pytest.mark.anyio
 
-ARTICLE_ID = "world/2026/dec/14/belgium-example-coalition-talks"
+ARTICLE_ID = "world/2026/dec/03/ai-datacentres-europe-annual-pollution"
 SEARCH_URL = f"{BASE_URL}/search"
 ITEM_URL = f"{BASE_URL}/{ARTICLE_ID}"
 
@@ -44,25 +44,29 @@ def make_source(clock: FakeClock, *, api_key: str | None = "test-key") -> Guardi
 class TestSearch:
     async def test_maps_results(self, respx_mock: respx.MockRouter, clock: FakeClock) -> None:
         respx_mock.get(SEARCH_URL).respond(200, json=guardian_json("search"))
-        results = await make_source(clock).search(SearchQuery(query="belgium", page_size=2))
+        results = await make_source(clock).search(SearchQuery(query="belgium", page_size=3))
 
-        assert (results.total, results.page, results.pages) == (2841, 1, 1421)
+        assert (results.total, results.page, results.pages) == (25758, 1, 8586)
         first = results.items[0]
         assert first.id == ARTICLE_ID
         assert first.source == "guardian"
-        assert first.title == "Example: Belgian coalition talks resume"
+        assert first.title == "AI boom in Europe could create as much annual pollution as Belgium"
         assert first.summary == (
-            "Hand-written fixture in the shape of the Open Platform search response"
+            "Large-scale investigation finds planned datacentres would produce"
+            " extra 116m tonnes of pollution a year"
         )
-        assert first.byline == "Example Reporter in Brussels"
+        assert first.byline == "Ajit Niranjan, Nico Schmidt and Ella Joyner"
         assert first.section == "World news"
-        assert first.published_at == datetime(2026, 12, 14, 17, 5, 12, tzinfo=UTC)
+        assert first.published_at == datetime(2026, 12, 3, 5, 0, 44, tzinfo=UTC)
         assert first.paywalled is False
 
     async def test_item_without_fields(
         self, respx_mock: respx.MockRouter, clock: FakeClock
     ) -> None:
-        respx_mock.get(SEARCH_URL).respond(200, json=guardian_json("search"))
+        body = guardian_json("search")
+        assert isinstance(body, dict)
+        del body["response"]["results"][1]["fields"]
+        respx_mock.get(SEARCH_URL).respond(200, json=body)
         results = await make_source(clock).search(SearchQuery(query="belgium"))
         second = results.items[1]
         assert second.summary is None
@@ -144,12 +148,12 @@ class TestLatest:
         self, respx_mock: respx.MockRouter, clock: FakeClock
     ) -> None:
         route = respx_mock.get(SEARCH_URL).respond(200, json=guardian_json("search"))
-        items = await make_source(clock).latest(section="World", limit=2)
-        assert len(items) == 2
+        items = await make_source(clock).latest(section="World", limit=3)
+        assert len(items) == 3
         params = route.calls.last.request.url.params
         assert "q" not in params
         assert params["section"] == "world"
-        assert params["page-size"] == "2"
+        assert params["page-size"] == "3"
         assert params["order-by"] == "newest"
 
     async def test_unknown_section(self, respx_mock: respx.MockRouter, clock: FakeClock) -> None:
@@ -162,9 +166,9 @@ class TestGetArticle:
     async def test_full_text(self, respx_mock: respx.MockRouter, clock: FakeClock) -> None:
         route = respx_mock.get(ITEM_URL).respond(200, json=guardian_json("item"))
         article = await make_source(clock).get_article(ARTICLE_ID)
-        assert article.title == "Belgian coalition talks resume after weekend break"
-        assert article.body_text.startswith("This body text is a placeholder.")
-        assert article.word_count == 21
+        assert article.title == "AI boom in Europe could create as much annual pollution as Belgium"
+        assert article.body_text.startswith("Europe\u2019s planned AI boom")
+        assert article.word_count == 1195
         params = route.calls.last.request.url.params
         assert params["show-fields"] == "headline,trailText,byline,bodyText,wordcount"
 
