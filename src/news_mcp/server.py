@@ -43,7 +43,12 @@ Antwerpen (headlines and teasers only). Call list_sources to see what each suppo
 Always give the article URL when citing a story.
 """
 
-READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+READ_ONLY = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=True,
+)
 
 _SOURCE_LIST = TypeAdapter(list[SourceInfo])
 
