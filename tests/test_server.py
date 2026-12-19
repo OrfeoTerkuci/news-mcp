@@ -47,7 +47,12 @@ def error_text(result: CallToolResult) -> str:
 async def test_lists_the_tools(client: Client) -> None:
     tools = {t.name: t for t in (await client.list_tools()).tools}
     assert set(tools) == {"search_news", "get_article", "latest_headlines", "list_sources"}
-    assert all(t.annotations is not None and t.annotations.read_only_hint for t in tools.values())
+    for tool in tools.values():
+        assert tool.annotations is not None
+        assert tool.annotations.read_only_hint is True
+        assert tool.annotations.destructive_hint is False
+        assert tool.annotations.idempotent_hint is True
+        assert tool.annotations.open_world_hint is True
     schema = tools["latest_headlines"].input_schema
     assert schema["properties"]["source"]["$ref"] == "#/$defs/SourceId"
     assert set(schema["$defs"]["SourceId"]["enum"]) == {
