@@ -9,7 +9,7 @@ from mcp.types import CallToolResult, TextContent, TextResourceContents
 from pydantic import SecretStr
 
 from news_mcp import server as server_module
-from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, Settings
+from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, GUARDIAN_KEY_URL, Settings
 from news_mcp.credentials import save_key
 from news_mcp.errors import ConfigError
 from news_mcp.log import JsonFormatter
@@ -142,7 +142,7 @@ class TestWithoutGuardianKey:
         text = error_text(await keyless_client.call_tool(tool, arguments))
         assert "GUARDIAN_API_KEY" in text
         assert "news-mcp setup" in text
-        assert "open-platform.theguardian.com" in text
+        assert GUARDIAN_KEY_URL in text
 
 
 async def test_rss_works_without_a_key(
