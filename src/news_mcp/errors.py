@@ -14,6 +14,10 @@ class ConfigError(NewsError):
     """The server is missing configuration a tool needs, such as an API key."""
 
 
+class CredentialStoreError(NewsError):
+    """The operating system's credential store is missing or failed."""
+
+
 class InvalidInputError(NewsError):
     """The tool arguments are valid on their own but not together, or not for this source."""
 

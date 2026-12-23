@@ -75,7 +75,10 @@ class UpstreamClient:
                 await self._sleep(policy.backoff(attempt, self._uniform))
                 continue
             except httpx.RequestError as exc:
-                raise UpstreamError(f"Request to {self.source} failed: {exc}") from exc
+                # Name the type only: the URL behind the exception can carry the API key.
+                raise UpstreamError(
+                    f"Request to {self.source} failed ({type(exc).__name__})."
+                ) from exc
 
             self._log_response(response, attempt, started)
             if response.status_code not in policy.retry_statuses:

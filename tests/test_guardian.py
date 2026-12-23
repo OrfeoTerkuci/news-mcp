@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, date, datetime
 
+import httpx
 import pytest
 import respx
 
@@ -116,7 +117,7 @@ class TestSearch:
 
     async def test_rejected_key(self, respx_mock: respx.MockRouter, clock: FakeClock) -> None:
         respx_mock.get(SEARCH_URL).respond(401, json={"message": "Unauthorized"})
-        with pytest.raises(ConfigError, match="rejected the API key"):
+        with pytest.raises(ConfigError, match=r"rejected the API key.*news-mcp setup"):
             await make_source(clock).search(SearchQuery(query="x"))
 
     async def test_unexpected_shape(self, respx_mock: respx.MockRouter, clock: FakeClock) -> None:
@@ -134,6 +135,16 @@ class TestSearch:
         respx_mock.get(SEARCH_URL).respond(200, json=body)
         with pytest.raises(UpstreamError, match="unexpected shape"):
             await make_source(clock).search(SearchQuery(query="x"))
+
+    async def test_request_errors_leave_out_the_key(
+        self, respx_mock: respx.MockRouter, clock: FakeClock
+    ) -> None:
+        respx_mock.get(SEARCH_URL).mock(
+            side_effect=httpx.TooManyRedirects(f"{SEARCH_URL}?api-key=test-key")
+        )
+        with pytest.raises(UpstreamError, match="TooManyRedirects") as info:
+            await make_source(clock).search(SearchQuery(query="x"))
+        assert "test-key" not in str(info.value)
 
     async def test_server_error_after_retries(
         self, respx_mock: respx.MockRouter, clock: FakeClock

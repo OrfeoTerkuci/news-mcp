@@ -16,7 +16,8 @@ from mcp.types import ToolAnnotations
 from pydantic import Field, TypeAdapter, ValidationError
 
 from news_mcp import __version__
-from news_mcp.config import GUARDIAN_BASE_URL, Settings
+from news_mcp.config import GUARDIAN_BASE_URL, GUARDIAN_KEY_HELP, Settings
+from news_mcp.credentials import with_stored_key
 from news_mcp.errors import ConfigError, NewsError
 from news_mcp.log import configure_logging
 from news_mcp.models import (
@@ -215,7 +216,11 @@ def main() -> None:
         sys.exit(2)
 
     configure_logging(settings.log_level)
+    settings = with_stored_key(settings)
     if settings.guardian_api_key is None:
-        logger.warning("GUARDIAN_API_KEY is not set; Guardian tools will report it when called")
+        logger.warning(
+            "no Guardian API key; Guardian tools will report it when called. To enable them, %s",
+            GUARDIAN_KEY_HELP,
+        )
     logger.info("starting news-mcp", extra={"version": __version__})
     create_server(settings).run()
