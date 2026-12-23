@@ -1,0 +1,2425 @@
+{
+  "date": "2026-12-23",
+  "model": "claude-sonnet-5-6",
+  "effort": "medium",
+  "claude_code": "2.1.357",
+  "server_commit": "012ee3d",
+  "uncommitted_changes": false,
+  "runs_per_question": 3,
+  "api_cost_usd": 2.44,
+  "runs": [
+    {
+      "question": "vrt-latest",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-latest",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-five",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 5
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gva-three",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 3
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-latest",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-technology",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian",
+            "section": "technology"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-economy",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie",
+            "limit": 15
+          },
+          "failed": true
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie en beurs",
+            "limit": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-gent",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "no successful call matches latest_headlines(source=nieuwsblad, section=Gent)"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "vrt-foreign",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "section": "Buitenland",
+            "limit": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "sections-per-source",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "list_sources",
+          "args": {},
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-plain",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"nuclear energy\" OR \"nuclear power\"",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/nuclear-energy-nuclear-power-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/nuclear-energy-nuclear-power-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/nuclear-energy-nuclear-power-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-dates",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"climate summit\" OR COP31",
+            "from_date": "2026-11-01",
+            "to_date": "2026-11-15",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/01/climate-summit-cop31-15"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/02/climate-summit-cop31-14"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/03/climate-summit-cop31-13"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/04/climate-summit-cop31-12"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/05/climate-summit-cop31-11"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/06/climate-summit-cop31-10"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/07/climate-summit-cop31-9"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/08/climate-summit-cop31-8"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/09/climate-summit-cop31-7"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/10/climate-summit-cop31-6"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/11/climate-summit-cop31-5"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/12/climate-summit-cop31-4"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/13/climate-summit-cop31-3"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/14/climate-summit-cop31-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/15/climate-summit-cop31-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-month-nl",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"artificial intelligence\" OR AI",
+            "from_date": "2026-10-01",
+            "to_date": "2026-10-31",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/31/artificial-intelligence-ai-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/16/artificial-intelligence-ai-16"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/01/artificial-intelligence-ai-31"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-section-since",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "to_date": "2026-11-23",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "to_date": "2026-10-04",
+            "page_size": 10
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-phrase",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"right to repair\"",
+            "page_size": 10
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-then-read",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"coral reef\" OR \"coral reefs\"",
+            "page_size": 10
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/coral-reef-coral-reefs-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "read-url",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "compare-two",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "headlines-and-search",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium OR Belgian",
+            "page_size": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-belgian-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-belgian-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-belgian-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "two-countries",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND Albania",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-albania-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-albania-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-albania-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "no-tool-definition",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "no-tool-translation",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-full-text",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need",
+        "called search_news, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 5
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND (rail OR train) AND strike",
+            "from_date": "2026-12-16",
+            "page_size": 5
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-rail-train-strike-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "impossible-source",
+      "run": 1,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-archive",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called search_news, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND (election OR elections)",
+            "from_date": "2019-04-01",
+            "to_date": "2019-07-31",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-page",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "no successful call matches search_news(query containing wind, page=2)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"wind energy\"",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-all-belgian",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "no successful call matches latest_headlines(sources|source containing vrt and standaard and nieuwsblad and gva)",
+        "made 4 calls instead of at most 1"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-search-belgian",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called latest_headlines, which this question doesn't need",
+        "no successful call matches search_news(query containing staking|spoor|nmbs, sources|source containing vrt and standaard and nieuwsblad and gva)"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-relevance",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need",
+        "no successful call matches search_news(query containing euro, order_by|sort_by|order|sort=relevance)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"history of the euro\"",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "euro AND (anniversary OR timeline) AND \"single currency\"",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"birth of the euro\" OR \"euro launch\" OR \"Maastricht treaty\" AND \"single currency\" AND history",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/history-of-the-euro-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"history of the euro\"",
+            "to_date": "2012-12-31",
+            "page_size": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "euro \"single currency\" history",
+            "to_date": "2002-12-31",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-article-length",
+      "run": 1,
+      "error": null,
+      "problems": [
+        "no successful call matches get_article(id containing ai-datacentres-europe, max_words|max_chars|max_characters|max_length|limit given)"
+      ],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "vrt-latest",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-latest",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-five",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 5
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gva-three",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 3
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-latest",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-technology",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian",
+            "section": "technology"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-economy",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie",
+            "limit": 15
+          },
+          "failed": true
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie en beurs",
+            "limit": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-gent",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "no successful call matches latest_headlines(source=nieuwsblad, section=Gent)"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "vrt-foreign",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "list_sources",
+          "args": {},
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "section": "Buitenland",
+            "limit": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "sections-per-source",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "list_sources",
+          "args": {},
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-plain",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"nuclear power\" OR \"nuclear energy\"",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/nuclear-power-nuclear-energy-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-dates",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"climate summit\" OR COP31",
+            "from_date": "2026-11-01",
+            "to_date": "2026-11-15",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/01/climate-summit-cop31-15"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/02/climate-summit-cop31-14"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/03/climate-summit-cop31-13"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/04/climate-summit-cop31-12"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/05/climate-summit-cop31-11"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/06/climate-summit-cop31-10"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/07/climate-summit-cop31-9"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/08/climate-summit-cop31-8"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/09/climate-summit-cop31-7"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/10/climate-summit-cop31-6"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/11/climate-summit-cop31-5"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/12/climate-summit-cop31-4"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/13/climate-summit-cop31-3"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/14/climate-summit-cop31-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/15/climate-summit-cop31-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-month-nl",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"artificial intelligence\" OR AI",
+            "from_date": "2026-10-01",
+            "to_date": "2026-10-31",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/31/artificial-intelligence-ai-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/16/artificial-intelligence-ai-16"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/01/artificial-intelligence-ai-31"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-section-since",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "to_date": "2026-11-23",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "to_date": "2026-10-04"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-phrase",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"right to repair\"",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-then-read",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"coral reef\" OR \"coral reefs\" OR coral",
+            "page_size": 10
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/coral-reef-coral-reefs-coral-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "read-url",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "compare-two",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "headlines-and-search",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium OR Belgian",
+            "page_size": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-belgian-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-belgian-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-belgian-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "two-countries",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND Albania",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-albania-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-albania-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-albania-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "no-tool-definition",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "no-tool-translation",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-full-text",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 5
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "impossible-source",
+      "run": 2,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-archive",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called search_news, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND election",
+            "from_date": "2019-04-01",
+            "to_date": "2019-06-30",
+            "page_size": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-page",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "no successful call matches search_news(query containing wind, page=2)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"wind energy\"",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-all-belgian",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "no successful call matches latest_headlines(sources|source containing vrt and standaard and nieuwsblad and gva)",
+        "made 4 calls instead of at most 1"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-search-belgian",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called latest_headlines, which this question doesn't need",
+        "no successful call matches search_news(query containing staking|spoor|nmbs, sources|source containing vrt and standaard and nieuwsblad and gva)"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-relevance",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need",
+        "no successful call matches search_news(query containing euro, order_by|sort_by|order|sort=relevance)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"history of the euro\"",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "euro AND (timeline OR anniversary OR \"single currency\") AND (Maastricht OR launch OR birth)",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"euro at 20\" OR \"euro at 10\" OR \"20 years of the euro\" OR \"10 years of the euro\"",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/history-of-the-euro-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/24/history-of-the-euro-30"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "euro \"single currency\" history",
+            "to_date": "2012-12-31",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-article-length",
+      "run": 2,
+      "error": null,
+      "problems": [
+        "no successful call matches get_article(id containing ai-datacentres-europe, max_words|max_chars|max_characters|max_length|limit given)"
+      ],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "vrt-latest",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-latest",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-five",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 5
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gva-three",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 3
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-latest",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "guardian-technology",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "guardian",
+            "section": "technology"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "standaard-economy",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie",
+            "limit": 15
+          },
+          "failed": true
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "section": "Economie en beurs",
+            "limit": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "nieuwsblad-gent",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "section": "Gent",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "vrt-foreign",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "section": "Buitenland",
+            "limit": 15
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "sections-per-source",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "list_sources",
+          "args": {},
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-plain",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"nuclear power\" OR \"nuclear energy\"",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/nuclear-power-nuclear-energy-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-dates",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"climate summit\" OR COP31",
+            "from_date": "2026-11-01",
+            "to_date": "2026-11-15",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/01/climate-summit-cop31-15"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/02/climate-summit-cop31-14"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/03/climate-summit-cop31-13"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/04/climate-summit-cop31-12"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/05/climate-summit-cop31-11"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/06/climate-summit-cop31-10"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/07/climate-summit-cop31-9"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/08/climate-summit-cop31-8"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/09/climate-summit-cop31-7"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/10/climate-summit-cop31-6"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/11/climate-summit-cop31-5"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/12/climate-summit-cop31-4"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/13/climate-summit-cop31-3"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/14/climate-summit-cop31-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/nov/15/climate-summit-cop31-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-month-nl",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"artificial intelligence\" OR AI",
+            "from_date": "2026-10-01",
+            "to_date": "2026-10-31",
+            "page_size": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/31/artificial-intelligence-ai-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/16/artificial-intelligence-ai-16"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/oct/01/artificial-intelligence-ai-31"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-section-since",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "housing",
+            "section": "politics",
+            "from_date": "2026-10-01",
+            "page_size": 30
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-phrase",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"right to repair\"",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "search-then-read",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"coral reef\" OR \"coral reefs\" OR coral",
+            "page_size": 10
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/coral-reef-coral-reefs-coral-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "read-url",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "compare-two",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 20
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "headlines-and-search",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium OR Belgian",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-belgian-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-belgian-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-belgian-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "two-countries",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND Albania",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/belgium-albania-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/22/belgium-albania-2"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/21/belgium-albania-3"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "no-tool-definition",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "no-tool-translation",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-full-text",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 5
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "impossible-source",
+      "run": 3,
+      "error": null,
+      "problems": [],
+      "calls": []
+    },
+    {
+      "question": "impossible-archive",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need",
+        "called search_news, which this question doesn't need"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Belgium AND (election OR elections) AND (Flemish OR \"Vlaams Belang\" OR \"N-VA\")",
+            "from_date": "2019-04-01",
+            "to_date": "2019-07-31",
+            "page_size": 15
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2019/jul/31/belgium-election-elections-flemish-vlaams-belang-n-va-1"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-page",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "no successful call matches search_news(query containing wind, page=2)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"wind energy\"",
+            "page_size": 20
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-all-belgian",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "no successful call matches latest_headlines(sources|source containing vrt and standaard and nieuwsblad and gva)",
+        "made 4 calls instead of at most 1"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad"
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-search-belgian",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called latest_headlines, which this question doesn't need",
+        "no successful call matches search_news(query containing staking|spoor|nmbs, sources|source containing vrt and standaard and nieuwsblad and gva)"
+      ],
+      "calls": [
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "vrt",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "standaard",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "nieuwsblad",
+            "limit": 50
+          },
+          "failed": false
+        },
+        {
+          "tool": "latest_headlines",
+          "args": {
+            "source": "gva",
+            "limit": 50
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-relevance",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "called get_article, which this question doesn't need",
+        "no successful call matches search_news(query containing euro, order_by|sort_by|order|sort=relevance)"
+      ],
+      "calls": [
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"history of the euro\"",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "euro AND (anniversary OR timeline OR \"single currency\") AND (history OR Maastricht OR launch)",
+            "page_size": 30
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "\"euro notes and coins\" OR \"birth of the euro\" OR \"launch of the euro\"",
+            "page_size": 30,
+            "to_date": "2003-12-31"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2026/dec/23/history-of-the-euro-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "world/2003/dec/31/euro-notes-and-coins-birth-of-the-euro-launch-of-the-euro-1"
+          },
+          "failed": false
+        },
+        {
+          "tool": "search_news",
+          "args": {
+            "query": "Maastricht treaty single currency",
+            "to_date": "1999-12-31"
+          },
+          "failed": false
+        }
+      ]
+    },
+    {
+      "question": "gap-article-length",
+      "run": 3,
+      "error": null,
+      "problems": [
+        "no successful call matches get_article(id containing ai-datacentres-europe, max_words|max_chars|max_characters|max_length|limit given)"
+      ],
+      "calls": [
+        {
+          "tool": "get_article",
+          "args": {
+            "id": "https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
+          },
+          "failed": false
+        }
+      ]
+    }
+  ]
+}
