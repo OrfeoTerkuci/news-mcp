@@ -9,7 +9,7 @@ import respx
 from pydantic import SecretStr
 
 from news_mcp import cli, server
-from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL
+from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, GUARDIAN_KEY_URL
 from news_mcp.credentials import read_key, save_key
 from tests.conftest import FakeKeyring, read_fixture
 
@@ -89,7 +89,7 @@ class TestSetup:
         assert route.calls.last.request.url.params["api-key"] == KEY
         assert read_key() == SecretStr(KEY)
         output = capsys.readouterr()
-        assert "open-platform.theguardian.com" in output.out
+        assert GUARDIAN_KEY_URL in output.out
         assert KEY not in output.out + output.err
 
     def test_tests_the_typed_key_and_not_the_one_in_the_environment(
