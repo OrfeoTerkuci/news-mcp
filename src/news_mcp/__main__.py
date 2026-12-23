@@ -1,3 +1,5 @@
-from news_mcp.server import main
+import sys
 
-main()
+from news_mcp.cli import main
+
+sys.exit(main())

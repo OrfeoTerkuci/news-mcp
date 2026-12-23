@@ -1,18 +1,20 @@
 import json
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 
 import pytest
 import respx
 from mcp import Client
 from mcp.types import CallToolResult, TextContent, TextResourceContents
+from pydantic import SecretStr
 
 from news_mcp import server as server_module
 from news_mcp.config import DEFAULT_FEEDS, GUARDIAN_BASE_URL, Settings
+from news_mcp.credentials import save_key
 from news_mcp.errors import ConfigError
 from news_mcp.log import JsonFormatter
 from news_mcp.server import create_server
-from tests.conftest import read_fixture
+from tests.conftest import FakeKeyring, read_fixture
 
 pytestmark = pytest.mark.anyio
 
@@ -123,6 +125,7 @@ class TestWithoutGuardianKey:
         sources = {s["id"]: s for s in result.structured_content["sources"]}
         assert sources["guardian"]["available"] is False
         assert "GUARDIAN_API_KEY" in sources["guardian"]["notes"]
+        assert "news-mcp setup" in sources["guardian"]["notes"]
         assert all(sources[i]["available"] for i in ("vrt", "standaard", "nieuwsblad", "gva"))
 
     @pytest.mark.parametrize(
@@ -138,6 +141,7 @@ class TestWithoutGuardianKey:
     ) -> None:
         text = error_text(await keyless_client.call_tool(tool, arguments))
         assert "GUARDIAN_API_KEY" in text
+        assert "news-mcp setup" in text
         assert "open-platform.theguardian.com" in text
 
 
@@ -229,15 +233,8 @@ def test_json_log_lines_carry_extra_fields() -> None:
     assert line["level"] == "INFO"
 
 
+@pytest.mark.usefixtures("restore_logging")
 class TestMain:
-    @pytest.fixture(autouse=True)
-    def _restore_logging(self) -> Iterator[None]:
-        root = logging.getLogger()
-        handlers, level = root.handlers[:], root.level
-        yield
-        root.handlers[:] = handlers
-        root.setLevel(level)
-
     def run_main(self, monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> list[Settings]:
         started: list[Settings] = []
 
@@ -266,6 +263,7 @@ class TestMain:
         warnings = [line for line in lines if line["level"] == "WARNING"]
         assert len(warnings) == 1
         assert "GUARDIAN_API_KEY" in warnings[0]["msg"]
+        assert "news-mcp setup" in warnings[0]["msg"]
         assert capsys.readouterr().out == ""
 
     def test_no_warning_with_a_key(
@@ -273,6 +271,27 @@ class TestMain:
     ) -> None:
         self.run_main(monkeypatch, {"GUARDIAN_API_KEY": "k"})
         assert '"WARNING"' not in capsys.readouterr().err
+
+    def test_uses_the_stored_key(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        fake_keyring: FakeKeyring,
+    ) -> None:
+        save_key(SecretStr("stored-key"))
+        started = self.run_main(monkeypatch, {})
+        assert started[0].guardian_api_key == SecretStr("stored-key")
+        output = capsys.readouterr()
+        assert '"WARNING"' not in output.err
+        assert "stored-key" not in output.err
+
+    def test_starts_with_a_broken_credential_store(
+        self, monkeypatch: pytest.MonkeyPatch, fake_keyring: FakeKeyring
+    ) -> None:
+        fake_keyring.error = OSError("store is locked")
+        started = self.run_main(monkeypatch, {})
+        assert len(started) == 1
+        assert started[0].guardian_api_key is None
 
     def test_invalid_settings_stop_startup(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

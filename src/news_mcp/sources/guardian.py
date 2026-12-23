@@ -12,6 +12,7 @@ from news_mcp.config import (
     GUARDIAN_ARTICLE_ID,
     GUARDIAN_HOMEPAGE,
     GUARDIAN_HOSTS,
+    GUARDIAN_KEY_HELP,
     GUARDIAN_KEY_URL,
     GUARDIAN_SEARCH_FIELDS,
     GUARDIAN_SECTIONS,
@@ -103,7 +104,11 @@ class GuardianSource:
             capabilities=Capabilities(search=True, full_text=True),
             available=client is not None,
             sections=GUARDIAN_SECTIONS,
-            notes=None if client else f"Set GUARDIAN_API_KEY to enable ({GUARDIAN_KEY_URL}).",
+            notes=(
+                None
+                if client
+                else f"Needs a free API key ({GUARDIAN_KEY_URL}). To enable: {GUARDIAN_KEY_HELP}."
+            ),
         )
 
     @property
@@ -185,8 +190,7 @@ class GuardianSource:
         if self._client is None:
             raise ConfigError(
                 "The Guardian needs an API key. Get a free developer key at "
-                f"{GUARDIAN_KEY_URL} and set it as GUARDIAN_API_KEY in the MCP server's "
-                "environment."
+                f"{GUARDIAN_KEY_URL}, then {GUARDIAN_KEY_HELP}. Restart the server afterwards."
             )
         return self._client
 
@@ -228,7 +232,8 @@ def _parse[M: BaseModel](response: httpx.Response, model: type[M]) -> M:
     status = response.status_code
     if status in (401, 403):
         raise ConfigError(
-            "The Guardian rejected the API key. Check GUARDIAN_API_KEY "
+            "The Guardian rejected the API key. To replace it, run `news-mcp setup` in a "
+            "terminal, or change GUARDIAN_API_KEY if no key is stored "
             f"(keys are issued at {GUARDIAN_KEY_URL})."
         )
     if status == 404:

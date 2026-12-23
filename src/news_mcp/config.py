@@ -23,6 +23,10 @@ from news_mcp import __version__
 from news_mcp.errors import ConfigError
 from news_mcp.models import SourceId
 
+# Where `news-mcp setup` puts the Guardian key in the operating system's credential store.
+KEYRING_SERVICE = "news-mcp"
+KEYRING_USERNAME = "guardian-api-key"
+
 USER_AGENT = f"news-mcp/{__version__} (+https://github.com/orfeoterkuci/news-mcp)"
 HTTP_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
@@ -137,6 +141,9 @@ class Settings(BaseModel):
 
 GUARDIAN_BASE_URL = "https://content.guardianapis.com"
 GUARDIAN_KEY_URL = "https://open-platform.theguardian.com/access/"
+GUARDIAN_KEY_HELP = (
+    "run `news-mcp setup` in a terminal, or set GUARDIAN_API_KEY in the MCP server's environment"
+)
 GUARDIAN_HOMEPAGE = "https://www.theguardian.com/"
 GUARDIAN_SECTIONS = (
     "Guardian section ids, lowercase, e.g. world, uk-news, us-news, politics, business, "

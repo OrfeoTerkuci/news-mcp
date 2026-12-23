@@ -154,7 +154,7 @@ class TestUpstreamClient:
         self, respx_mock: respx.MockRouter, clock: FakeClock
     ) -> None:
         route = respx_mock.get(URL).mock(side_effect=httpx.DecodingError("bad gzip"))
-        with pytest.raises(UpstreamError, match="bad gzip"):
+        with pytest.raises(UpstreamError, match="DecodingError"):
             await make_client(clock).get(URL)
         assert route.call_count == 1
 

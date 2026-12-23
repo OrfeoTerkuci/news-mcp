@@ -38,12 +38,40 @@ Belgian sources:
 To enable the Guardian tools, get a free developer key:
 
 1. Register at <https://open-platform.theguardian.com/access/> and choose **Developer**.
-2. Put the key in the `GUARDIAN_API_KEY` environment variable of the MCP server, as in the client
-   configuration below.
+2. Store the key:
+
+   ```powershell
+   uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp setup
+   ```
+
+   This asks for the key with hidden input, tests it with one Guardian call, and saves it only if
+   that works. The key goes into the credential store of your operating system: Windows Credential
+   Manager, macOS Keychain or the Linux Secret Service.
+3. Restart your MCP client.
+
+`setup --show` says whether a key is set and where it comes from, without showing it.
+`setup --reset` removes the stored key.
+
+The credential store keeps the key out of plain text config files. It doesn't hide the key from
+other programs: anything that runs under your user account can still read it.
+
+**Alternative: an environment variable.** Set `GUARDIAN_API_KEY` in the MCP server's environment,
+for example on a machine without a credential store. If both are set, the stored key is used and
+the variable is ignored. After `setup --reset`, the variable applies again.
 
 A developer key allows up to 1 call per second and 500 calls per day, and is for non-commercial
 use only. The Guardian lists some AI uses under its commercial terms, so check
 [its terms](https://www.theguardian.com/open-platform/terms-and-conditions) for your use.
+
+### Check that it works
+
+```powershell
+uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp check
+```
+
+This sends one live request to each source and prints one line per source. The exit code is 1 if a
+source fails. A missing Guardian key is reported as "not configured" and doesn't count as a
+failure.
 
 ## Using it from an MCP client
 
@@ -59,17 +87,18 @@ open that file, go to **Settings → Developer → Edit Config**. On Windows it 
   "mcpServers": {
     "news": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/orfeoterkuci/news-mcp", "news-mcp"],
-      "env": {
-        "GUARDIAN_API_KEY": "your-key"
-      }
+      "args": ["--from", "git+https://github.com/orfeoterkuci/news-mcp", "news-mcp"]
     }
   }
 }
 ```
 
-Leave out the `env` block to run with the Belgian sources only. Restart Claude Desktop
-afterwards.
+Restart Claude Desktop afterwards. The server finds the key that `setup` stored. To use the
+environment variable instead, add this next to `args`:
+
+```json
+"env": { "GUARDIAN_API_KEY": "your-key" }
+```
 
 If the server doesn't show up, Claude Desktop may not find `uvx` on its `PATH`. In that case,
 use the full path as `command`; `where.exe uvx` prints it. The server's log is under
@@ -80,8 +109,10 @@ use the full path as `command`; `where.exe uvx` prints it. The server's log is u
 Register the server with one command:
 
 ```powershell
-claude mcp add news -e GUARDIAN_API_KEY=your-key -- uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp
+claude mcp add news -- uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp
 ```
+
+To use the environment variable instead, add `-e GUARDIAN_API_KEY=your-key` before the `--`.
 
 ### From a local checkout
 
@@ -131,7 +162,7 @@ An illustrative, abridged exchange in Claude Desktop, using headlines from 15 De
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GUARDIAN_API_KEY` | unset | Guardian Open Platform key. Without it, the Guardian tools are disabled. |
+| `GUARDIAN_API_KEY` | unset | Guardian Open Platform key. Ignored if `news-mcp setup` has stored a key. Without either, the Guardian tools are disabled. |
 | `GUARDIAN_RATE_PER_SEC` | `1` | Client-side limit on Guardian calls per second. |
 | `GUARDIAN_DAILY_LIMIT` | `500` | Guardian calls per UTC day before the server stops calling. |
 | `NEWS_MCP_RSS_TTL` | `120` | Seconds to cache a fetched RSS feed. |
@@ -190,8 +221,12 @@ whose messages say what to do next, so the model can correct itself. Anything un
 reported as a failed tool call and logged with its traceback, so a bad call never stops the
 server.
 
+**API key.** The credential store is read first and `GUARDIAN_API_KEY` second, so a new key from
+`setup` takes effect even if an old one is still in a client's config. If the store is missing or
+fails, the server falls back to the variable. The key is never logged or put in an error message.
+
 **Logging.** Under stdio, stdout carries the protocol. The server therefore logs JSON lines to
-stderr only, and Ruff's `T20` rule bans `print`.
+stderr only, and Ruff's `T20` rule bans `print` outside the `setup` and `check` commands.
 - Each upstream request is logged with its source, path, status, attempt and duration.
 - Query strings are never logged, because they carry the API key. For the same reason, httpx's
   own request logging is turned down to warnings.
@@ -208,8 +243,8 @@ uv run ruff format --check
 uv run ty check --error-on-warning
 ```
 
-The tests never call the network. respx mocks every HTTP request, and any request without a
-mock fails the test. The fixtures are real responses:
+The tests never call the network or open the real credential store. respx mocks every HTTP request,
+and any request without a mock fails the test. The fixtures are real responses:
 - **RSS fixtures** (`tests/fixtures/rss/`) are the feeds as of 15 December 2026, trimmed to five
   items each.
 - **Guardian fixtures** (`tests/fixtures/guardian/`) were recorded on 17 December 2026: a search,

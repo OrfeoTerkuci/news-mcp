@@ -17,6 +17,7 @@ dependencies = [
     "cachetools>=8",
     "feedparser>=6.0.11",
     "httpx>=0.28",
+    "keyring>=25",
     "mcp>=2.3,<3",
     "pydantic>=2.11",
 ]
@@ -26,7 +27,7 @@ Repository = "https://github.com/orfeoterkuci/news-mcp"
 Issues = "https://github.com/orfeoterkuci/news-mcp/issues"
 
 [project.scripts]
-news-mcp = "news_mcp.server:main"
+news-mcp = "news_mcp.cli:main"
 
 [dependency-groups]
 dev = [
@@ -73,6 +74,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ARG"]
 "scripts/**" = ["T20"]
+"src/news_mcp/commands.py" = ["T20"] # setup and check print; the server never loads this file
 
 [tool.ty.environment]
 python-version = "3.13"
