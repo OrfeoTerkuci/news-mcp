@@ -13,7 +13,26 @@ The Guardian and four Belgian news sites.
 
 I built it to practise integration work against real upstreams: one adapter interface over a
 rate-limited JSON API and plain RSS/Atom feeds, with retries, client-side rate limiting, caching,
-clear errors and tests that never touch the network. See [Design notes](#design-notes).
+clear errors and tests that never touch the network. See the [design notes](docs/design-notes.md).
+
+Whether Claude picks the right tool with the right arguments is measured. In the first
+[tool-use eval](#tool-use-eval), 57 of 75 runs passed (76%). Another 15 runs tested features the
+server doesn't have yet; as expected, none passed.
+
+## Example questions
+
+| You ask | Claude calls |
+|---|---|
+| "Wat is het laatste nieuws van VRT NWS?" | `latest_headlines(source="vrt")` |
+| "Geef me de 5 nieuwste koppen van Het Nieuwsblad." | `latest_headlines(source="nieuwsblad", limit=5)` |
+| "Vergelijk de laatste koppen van VRT NWS en De Standaard." | `latest_headlines`, once per source |
+| "What are the latest stories in the Guardian's technology section?" | `latest_headlines(source="guardian", section="technology")` |
+| "Search the Guardian for the exact phrase 'right to repair'." | `search_news(query='"right to repair"')` |
+| "Find the most recent Guardian article about coral reefs, read it in full and summarise it." | `search_news`, then `get_article` |
+| "Which sections can I ask for, for each of your news sources?" | `list_sources()` |
+
+These come from the eval, and Claude chose these tools in all three runs of each. It sometimes adds
+optional arguments, such as `page_size`.
 
 ## Quick start
 
@@ -27,11 +46,8 @@ uvx --from git+https://github.com/orfeoterkuci/news-mcp news-mcp
 The server talks MCP over stdin and stdout, so on its own it just waits for a client. Register
 it with your MCP client as shown below.
 
-**No key needed to start.** Without a Guardian key, the server still runs, with the four
-Belgian sources:
-- `list_sources` shows the Guardian as unavailable and says why.
-- `search_news` and `get_article` return an error that explains how to set the key.
-- The server logs one warning at startup.
+**No key needed to start.** Without a Guardian key, the server still runs, with the four Belgian
+sources. The Guardian tools then return an error that explains how to set the key.
 
 ### Guardian API key
 
@@ -45,23 +61,16 @@ To enable the Guardian tools, get a free developer key:
    ```
 
    This asks for the key with hidden input, tests it with one Guardian call, and saves it only if
-   that works. The key goes into the credential store of your operating system: Windows Credential
-   Manager, macOS Keychain or the Linux Secret Service.
+   that works. The key goes into the credential store of your operating system. That keeps it out
+   of plain text config files, but any program that runs under your user account can still read it.
 3. Restart your MCP client.
-
-`setup --show` says whether a key is set and where it comes from, without showing it.
-`setup --reset` removes the stored key.
-
-The credential store keeps the key out of plain text config files. It doesn't hide the key from
-other programs: anything that runs under your user account can still read it.
-
-**Alternative: an environment variable.** Set `GUARDIAN_API_KEY` in the MCP server's environment,
-for example on a machine without a credential store. If both are set, the stored key is used and
-the variable is ignored. After `setup --reset`, the variable applies again.
 
 A developer key allows up to 1 call per second and 500 calls per day, and is for non-commercial
 use only. The Guardian lists some AI uses under its commercial terms, so check
 [its terms](https://www.theguardian.com/open-platform/terms-and-conditions) for your use.
+
+[More about the key](docs/guardian-key.md): showing or removing it, and using an environment
+variable instead.
 
 ### Check that it works
 
@@ -144,7 +153,7 @@ try again.
 All tools are read-only and return structured output. The resource `news://sources` holds the
 same data as `list_sources`, as JSON.
 
-## Example
+### Example
 
 An illustrative, abridged exchange in Claude Desktop, using headlines from 15 December 2026:
 
@@ -157,6 +166,35 @@ An illustrative, abridged exchange in Claude Desktop, using headlines from 15 De
 > building, and Grimbergen has launched a campaign against aggression towards council staff.
 > De Standaard's Binnenland section has the verdict in the Flor Bressers trial (subscriber
 > article). In the Guardian, the most recent Belgium story is … *(with links to each article)*
+
+## Tool-use eval
+
+The tests show that the tools work. The eval measures whether Claude uses them well: does it pick
+the right tool, with the right arguments? It asks 30 questions in Dutch and English, three times
+each. The server runs its real code on made-up news, and plain code compares the tool calls with
+the expected ones.
+
+### First score
+
+23 December 2026, `claude-sonnet-5-6` at medium effort, Claude Code 2.1.357, server at `012ee3d`:
+
+| Questions | Passed |
+|---|---|
+| Without the known gaps | **57 of 75 runs (76%)** |
+| Known gaps | 0 of 15 |
+
+Of the 18 failures outside the known gaps, 12 come from an expectation that is debatable: Claude
+opened articles after a search that I counted as enough. The known gaps are five questions that
+need something the server can't do yet, such as asking for page two.
+
+### What it doesn't tell you
+
+- Whether the answer is right: only the tool calls are graded.
+- How it does on real news: every made-up search result matches the query.
+- Small differences: with three runs per question, a change of a few points can be chance.
+
+[More about the eval](docs/eval.md): every kind of failure, all the limits and how to run it. Every
+run is in the [full results](evals/news/results/2026-12-23-claude-sonnet-5-6-012ee3d.md).
 
 ## Configuration
 
@@ -175,61 +213,8 @@ variable.
 
 ## Design notes
 
-**One adapter interface.** Every source implements `NewsSource` (`sources/base.py`), which
-provides `latest`, `search`, `get_article` and an `info` description of what it supports. The
-server routes by source id and doesn't know whether a source is an API or a feed. Adding a
-source means writing one adapter and adding a config entry.
-
-**Validation at the boundary.** Each adapter parses what its upstream sends into lenient
-Pydantic wire models. These ignore unknown fields, so additions upstream don't break anything.
-The adapter then converts them to strict output models: frozen, no extra fields, timezone-aware
-dates, real URLs.
-- A Guardian response that is missing a field becomes an "unexpected response shape" error
-  rather than a `KeyError`.
-- A feed item without a title, link or date is skipped and logged. The rest of the feed is still
-  returned.
-
-**Retries.** `UpstreamClient` (`upstream/client.py`) handles failed requests like this:
-- It retries 429, 500, 502, 503 and 504 responses, and connection errors and timeouts. It makes
-  up to three attempts with exponential backoff and full jitter: a random wait between 0 and
-  `min(8 s, 0.5 s × 2ⁿ)`. The jitter keeps clients that failed together from retrying together.
-- It follows a `Retry-After` header. If that asks for longer than the backoff cap, as a quota
-  reset would, the client reports the wait time instead of holding the tool call open.
-- It doesn't retry other 4xx responses, because a retry wouldn't change the outcome.
-- The timeout is 10 s per request, with 5 s to connect.
-
-**Rate limiting.** The Guardian client goes through a `RateLimiter` (`upstream/ratelimit.py`)
-that matches the developer key:
-- **Per second:** calls are spaced at least one second apart. Callers queue rather than fail.
-- **Per day:** a budget of 500 calls per UTC day. When it runs out, calls fail at once with a
-  clear message, because waiting would mean hours.
-- **Retries:** every attempt, retries included, goes through the limiter, so a burst of
-  failures can't push the client over the limit.
-- **Restarts:** the count is kept in memory and restarts with the process. It's a safety net,
-  not a copy of the Guardian's own counter.
-
-**Caching.** `LoadingCache` (`upstream/cache.py`) gets TTL expiry and LRU eviction from
-`cachetools`. It adds single flight: concurrent requests for the same missing key share one
-upstream call. That matters when the upstream allows one call per second.
-- Failed loads are not cached.
-- The Belgian publishers no longer offer per-section feeds without a login, so each RSS source
-  fetches its main feed once per TTL and filters by category locally.
-
-**Errors.** Expected failures raise a `NewsError` subclass, such as a missing key, an unknown
-section, a rate limit or an unavailable upstream. The server turns these into MCP tool errors
-whose messages say what to do next, so the model can correct itself. Anything unexpected is
-reported as a failed tool call and logged with its traceback, so a bad call never stops the
-server.
-
-**API key.** The credential store is read first and `GUARDIAN_API_KEY` second, so a new key from
-`setup` takes effect even if an old one is still in a client's config. If the store is missing or
-fails, the server falls back to the variable. The key is never logged or put in an error message.
-
-**Logging.** Under stdio, stdout carries the protocol. The server therefore logs JSON lines to
-stderr only, and Ruff's `T20` rule bans `print` outside the `setup` and `check` commands.
-- Each upstream request is logged with its source, path, status, attempt and duration.
-- Query strings are never logged, because they carry the API key. For the same reason, httpx's
-  own request logging is turned down to warnings.
+[Design notes](docs/design-notes.md) covers the adapter interface, validation, retries, rate
+limiting, caching, errors, API key handling and logging.
 
 ## Development
 
@@ -260,68 +245,6 @@ uv run python scripts/record_fixtures.py guardian   # needs GUARDIAN_API_KEY
 
 CI (GitHub Actions) runs the same checks on Ubuntu and Windows with Python 3.13, and on Ubuntu
 with Python 3.14.
-
-## Tool-use eval
-
-The tests show that the tools work. The eval in `evals/` measures whether Claude uses them well:
-does it pick the right tool, with the right arguments? It has 30 questions in Dutch and English
-([`questions.toml`](evals/news/questions.toml)), each with the tool calls a correct run makes.
-
-- **Running:** each question goes through `claude -p` three times, with only this checkout's
-  server and no other tools, settings, memory or `CLAUDE.md`. Claude Code still adds the date, the
-  operating system and the account's email address.
-- **Data:** the server runs its real code on made-up upstream responses. Runs are repeatable, and
-  they use no Guardian quota.
-- **Grading:** plain code compares tool names and arguments. No model judges the answers.
-- **Known gaps:** five questions need something the server can't do yet, such as asking for page
-  two. They can't pass until it can, so they are scored separately.
-
-### First score
-
-23 December 2026, `claude-sonnet-5-6` at medium effort, Claude Code 2.1.357, server at `012ee3d`:
-
-| Questions | Passed |
-|---|---|
-| Without the known gaps | **57 of 75 runs (76%)** |
-| Known gaps | 0 of 15 |
-
-No run ended in an error. What failed, outside the known gaps:
-
-- **12 runs opened articles after a search that was enough by my expected calls**: all runs of
-  `search-plain`, `search-dates`, `search-month-nl` and `headlines-and-search`. The searches
-  themselves were right. My expectation is debatable here, because "what did the Guardian write
-  about…" can be a reason to read. The made-up teasers, which only repeat the title, may also
-  encourage it. In `search-dates`, Claude opened all 15 results each time.
-- **4 runs searched the Guardian for something only De Standaard has**: all of `impossible-archive`
-  and one of `impossible-full-text`. The answers did say that De Standaard's archive or full text
-  isn't available.
-- **2 runs of `nieuwsblad-gent`** fetched 50 headlines and picked out Gent, instead of asking for
-  that section.
-
-Every run is in the [full results](evals/news/results/2026-12-23-claude-sonnet-5-6-012ee3d.md).
-
-### What it doesn't tell you
-
-- **Whether the answer is right.** Only the calls are graded. For the "not possible" questions,
-  that means it checks that Claude avoided tools that can't help, not that it honestly said so.
-- **Whether a fix for a gap has the right shape.** The argument names in the gap questions, such as
-  `page` and `order_by`, are guesses. They may need updating once the feature exists.
-- **How it does on real news.** Every made-up search result matches the query, so there are no
-  passing mentions to filter out. Claude also noticed in some answers that the data was made up.
-- **Small differences.** With three runs per question, a change of a few points can be chance.
-
-### Running it
-
-You need [Claude Code](https://code.claude.com/docs), signed in. It uses your plan's limits: this
-run took about 14% of a Pro plan's five-hour limit. It never runs in CI or as part of `pytest`.
-
-```powershell
-uv run python -m evals news --only vrt-latest --runs 1   # try one question
-uv run python -m evals news --save                       # all of them, results in evals/news/results/
-```
-
-Timeouts, login problems and usage limits are reported as errors, not as wrong answers. To repeat
-only those runs, add `--resume` with the path of the results' JSON file.
 
 ## Roadmap
 
