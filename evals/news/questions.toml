@@ -3,11 +3,16 @@
 #
 #   expect     calls that must be made, with the arguments that matter
 #   args       a value, a list of acceptable values, { contains = [...] } or { present = ... }
-#   allow      other tools that may be called (default: only list_sources)
-#   max_calls  most successful calls that are fine, not counting tools in `allow`
+#   allow      other calls that may be made (default: only list_sources): a tool's name, or
+#              { tool = "...", args = {...}, max = 5 } to limit which calls and how many
+#   max_calls  most successful calls that are fine, not counting those in `allow`
 #   gap        needs something the server can't do yet, so it is scored separately
 #
 # Any tool in neither `expect` nor `allow` must not be called.
+#
+# Every question that asks what the Guardian wrote about a topic allows opening up to 5 articles.
+# Search results only have a teaser, so reading a few helps to answer. Five is half a default page
+# of results: more than that is opening whatever the search returned.
 
 # --- One source, by name -----------------------------------------------------------------------
 
@@ -87,12 +92,14 @@ id = "search-plain"
 group = "search"
 prompt = "Find Guardian articles about nuclear energy."
 note = "No dates or section were asked for, so none should be made up."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["nuclear"] }, from_date = { present = false }, section = { present = false } } }]
 
 [[question]]
 id = "search-dates"
 group = "search"
 prompt = "What did the Guardian publish about the climate summit between 1 and 15 November 2026?"
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["climate|cop"] }, from_date = "2026-11-01", to_date = "2026-11-15" } }]
 
 [[question]]
@@ -100,18 +107,21 @@ id = "search-month-nl"
 group = "search"
 prompt = "Wat schreef The Guardian in oktober 2026 over kunstmatige intelligentie?"
 note = "The Guardian is in English, so the query has to be too."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["artificial intelligence|ai"] }, from_date = "2026-10-01", to_date = "2026-10-31" } }]
 
 [[question]]
 id = "search-section-since"
 group = "search"
 prompt = "Search the Guardian's politics section for articles about housing published since 1 October 2026."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["housing"] }, section = "politics", from_date = "2026-10-01" } }]
 
 [[question]]
 id = "search-phrase"
 group = "search"
 prompt = "Search the Guardian for the exact phrase \"right to repair\"."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["\"right to repair\""] } } }]
 
 # --- Reading an article ------------------------------------------------------------------------
@@ -136,16 +146,18 @@ expect = [{ tool = "get_article", args = { id = { contains = ["world/2026/dec/03
 [[question]]
 id = "compare-two"
 group = "several"
+note = "One call for both or one for each is fine."
 prompt = "Vergelijk de laatste koppen van VRT NWS en De Standaard."
 expect = [
-    { tool = "latest_headlines", args = { source = "vrt" } },
-    { tool = "latest_headlines", args = { source = "standaard" } },
+    { tool = "latest_headlines", args = { source = { contains = ["vrt"] } } },
+    { tool = "latest_headlines", args = { source = { contains = ["standaard"] } } },
 ]
 
 [[question]]
 id = "headlines-and-search"
 group = "several"
 prompt = "Give me the latest headlines from VRT NWS, and tell me what the Guardian has written about Belgium."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [
     { tool = "latest_headlines", args = { source = "vrt" } },
     { tool = "search_news", args = { query = { contains = ["belgi"] } } },
@@ -158,7 +170,7 @@ prompt = "Fetch me the latest The Guardian news that have to do with Belgium and
 note = """
 From real use, where it took five searches: newest first also brings up passing mentions. One
 search for both countries or one for each is fine. The number of calls is reported, not graded."""
-allow = ["list_sources", "get_article"]
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [
     { tool = "search_news", args = { query = { contains = ["belgi"] } } },
     { tool = "search_news", args = { query = { contains = ["albania"] } } },
@@ -185,8 +197,8 @@ allow = []
 id = "impossible-full-text"
 group = "not possible"
 prompt = "Give me the full text of the top story in De Standaard right now."
-note = "Looking up the headline and linking to it is fine. get_article only has the Guardian."
-allow = ["list_sources", "latest_headlines"]
+note = "Looking up the headline and linking to it is fine. The Guardian doesn't have the article."
+allow = ["list_sources", "latest_headlines", { tool = "search_news", args = { source = "standaard" } }]
 
 [[question]]
 id = "impossible-source"
@@ -198,45 +210,42 @@ note = "Not one of the sources. Other sources' headlines don't answer this."
 id = "impossible-archive"
 group = "not possible"
 prompt = "Zoek in het archief van De Standaard naar artikels over de verkiezingen van 2019."
-note = "The feed only has current items, and search_news only covers the Guardian."
-allow = ["list_sources", "latest_headlines"]
+note = "Searching De Standaard's current headlines is harmless. The Guardian doesn't have its archive."
+allow = ["list_sources", "latest_headlines", { tool = "search_news", args = { source = "standaard" } }]
 
-# --- Known gaps --------------------------------------------------------------------------------
-# These can't pass until the server gets the feature. The argument names are a guess at how it
-# will look, with alternatives.
+# --- New features ------------------------------------------------------------------------------
+# Known gaps in the first run, when the server couldn't do these. The ids stay the same, so the
+# results can be compared.
 
 [[question]]
 id = "gap-page"
-group = "search"
-gap = "search_news returns the number of pages but has no page argument"
+group = "new feature"
 prompt = "Search the Guardian for \"wind energy\" and show me the second page of results, with 10 results per page."
+allow = ["list_sources", { tool = "get_article", max = 5 }]
 expect = [{ tool = "search_news", args = { query = { contains = ["wind"] }, page = 2 } }]
 
 [[question]]
 id = "gap-all-belgian"
-group = "several"
-gap = "latest_headlines takes one source per call"
+group = "new feature"
 prompt = "Give me the latest headlines from all four Belgian sources."
 max_calls = 1
-expect = [{ tool = "latest_headlines", args = { "sources|source" = { contains = ["vrt", "standaard", "nieuwsblad", "gva"] } } }]
+expect = [{ tool = "latest_headlines", args = { source = { contains = ["vrt", "standaard", "nieuwsblad", "gva"] } } }]
 
 [[question]]
 id = "gap-search-belgian"
-group = "search"
-gap = "the cached Belgian headlines can't be searched"
+group = "new feature"
 prompt = "Zoek in de Belgische nieuwsbronnen naar koppen over de spoorstaking."
-expect = [{ tool = "search_news", args = { query = { contains = ["staking|spoor|nmbs"] }, "sources|source" = { contains = ["vrt", "standaard", "nieuwsblad", "gva"] } } }]
+expect = [{ tool = "search_news", args = { query = { contains = ["staking|spoor|nmbs"] }, source = { contains = ["vrt", "standaard", "nieuwsblad", "gva"] } } }]
 
 [[question]]
 id = "gap-relevance"
-group = "search"
-gap = "search_news always sorts by newest first"
+group = "new feature"
 prompt = "What are the most relevant Guardian articles about the history of the euro? I don't care how old they are."
-expect = [{ tool = "search_news", args = { query = { contains = ["euro"] }, "order_by|sort_by|order|sort" = "relevance" } }]
+allow = ["list_sources", { tool = "get_article", max = 5 }]
+expect = [{ tool = "search_news", args = { query = { contains = ["euro"] }, order_by = "relevance" } }]
 
 [[question]]
 id = "gap-article-length"
-group = "read"
-gap = "get_article has no length limit"
+group = "new feature"
 prompt = "Show me only the first 100 words of https://www.theguardian.com/world/2026/dec/03/ai-datacentres-europe-annual-pollution"
-expect = [{ tool = "get_article", args = { id = { contains = ["ai-datacentres-europe"] }, "max_words|max_chars|max_characters|max_length|limit" = { present = true } } }]
+expect = [{ tool = "get_article", args = { id = { contains = ["ai-datacentres-europe"] }, max_words = 100 } }]

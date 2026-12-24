@@ -4,7 +4,7 @@ import tomllib
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 type Scalar = str | int | bool
 
@@ -35,14 +35,25 @@ class ExpectedCall(_Model):
     """Arguments not listed here aren't graded. A name ``a|b`` means either argument."""
 
 
+class AllowedCall(ExpectedCall):
+    max: Annotated[int, Field(ge=1)] | None = None
+    """Limit on successful calls. ``None``: as many as it likes."""
+
+
+def _by_name(value: object) -> object:
+    return {"tool": value} if isinstance(value, str) else value
+
+
 class Question(_Model):
     id: str
     group: str
     prompt: str
     expect: tuple[ExpectedCall, ...] = ()
     """Each needs a matching call, in any order. Empty: a correct run needs no tool."""
-    allow: tuple[str, ...] = ("list_sources",)
-    """Tools that may be called as well. Calling any other tool is wrong."""
+    allow: tuple[Annotated[AllowedCall, BeforeValidator(_by_name)], ...] = (
+        AllowedCall(tool="list_sources"),
+    )
+    """Calls that may be made as well. A tool's name allows any call to it."""
     max_calls: Annotated[int, Field(ge=1)] | None = None
     """Limit on successful calls, not counting those to ``allow``."""
     gap: str | None = None

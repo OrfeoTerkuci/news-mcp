@@ -1,6 +1,7 @@
 """RSS/Atom feed adapter: headlines, teasers, links and dates. No article text."""
 
 import logging
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -9,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, HttpUrl, ValidationEr
 
 from news_mcp.config import FeedConfig
 from news_mcp.errors import NotFoundError, UnsupportedOperationError, UpstreamError
+from news_mcp.matching import compile_query
 from news_mcp.models import (
     Article,
     Capabilities,
@@ -56,10 +58,13 @@ class RssSource:
             language=config.language,
             kind=SourceKind.RSS,
             homepage=HttpUrl(config.homepage),
-            capabilities=Capabilities(search=False, full_text=False),
+            capabilities=Capabilities(search=True, full_text=False),
             available=True,
             sections=config.sections,
-            notes="Headlines and teasers from the public RSS feed; links go to the publisher.",
+            notes=(
+                "Headlines and teasers from the public RSS feed; links go to the publisher. "
+                "Search covers only the items in the feed right now, not an archive."
+            ),
         )
 
     @property
@@ -67,23 +72,27 @@ class RssSource:
         return self._info
 
     async def latest(self, section: str | None, limit: int) -> list[Headline]:
-        items = await self._cache.get_or_load("feed", self._fetch)
-        if section is None:
-            return list(items[:limit])
-        wanted = section.strip().casefold()
-        matching = [h for h in items if h.section is not None and h.section.casefold() == wanted]
-        if not matching:
-            present = sorted({h.section for h in items if h.section is not None})
-            raise NotFoundError(
-                f"No items in section {section!r} in the current {self._config.name} feed. "
-                f"Sections in it right now: {', '.join(present) or 'none'}."
-            )
-        return matching[:limit]
+        return (await self._items(section))[:limit]
 
-    async def search(self, query: SearchQuery) -> SearchResults:  # noqa: ARG002 - protocol
-        raise UnsupportedOperationError(
-            f"{self._config.name} has no search; only the Guardian does. "
-            f"Use latest_headlines with source={self._config.id!r} instead."
+    async def search(self, query: SearchQuery) -> SearchResults:
+        """Search the items in the current feed: publishers offer no search of their own."""
+        score = compile_query(query.query)
+        scored = [
+            (score(h.title, "" if query.headline_only else h.summary or ""), h)
+            for h in await self._items(query.section)
+            if (query.from_date is None or h.published_at.date() >= query.from_date)
+            and (query.to_date is None or h.published_at.date() <= query.to_date)
+        ]
+        if query.order_by == "relevance":
+            scored.sort(key=lambda pair: pair[0], reverse=True)  # stable: ties stay newest first
+        matches = [h for points, h in scored if points > 0]
+        start = (query.page - 1) * query.page_size
+        return SearchResults(
+            query=query.query,
+            total=len(matches),
+            page=query.page,
+            pages=math.ceil(len(matches) / query.page_size),
+            items=matches[start : start + query.page_size],
         )
 
     async def get_article(self, article_id: str) -> Article:  # noqa: ARG002 - protocol
@@ -94,6 +103,20 @@ class RssSource:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    async def _items(self, section: str | None) -> list[Headline]:
+        items = await self._cache.get_or_load("feed", self._fetch)
+        if section is None:
+            return list(items)
+        wanted = section.strip().casefold()
+        matching = [h for h in items if h.section is not None and h.section.casefold() == wanted]
+        if not matching:
+            present = sorted({h.section for h in items if h.section is not None})
+            raise NotFoundError(
+                f"No items in section {section!r} in the current {self._config.name} feed. "
+                f"Sections in it right now: {', '.join(present) or 'none'}."
+            )
+        return matching
 
     async def _fetch(self) -> tuple[Headline, ...]:
         response = await self._client.get(self._config.url)

@@ -3,8 +3,10 @@
     uv run python -m evals news --only vrt-latest --runs 1
     uv run python -m evals news --save
     uv run python -m evals news --save --resume evals/news/results/<file>.json
+    uv run python -m evals news --save --regrade evals/news/results/<file>.json
 
-This uses your Claude plan's limits, so it never runs in CI or as part of pytest.
+This uses your Claude plan's limits, so it never runs in CI or as part of pytest. Only
+--regrade doesn't: it grades saved calls again, after a change to the questions.
 """
 
 import argparse
@@ -24,7 +26,7 @@ from pathlib import Path
 from mcp import Client, StdioServerParameters
 
 from evals.claude_cli import RunError, ask, parse
-from evals.grader import KnownArgs, grade
+from evals.grader import KnownArgs, ToolCall, grade
 from evals.questions import Question, load_questions
 from evals.report import Call, Results, Run, score, to_markdown
 
@@ -101,6 +103,43 @@ def split_for_resume(
     return done, jobs
 
 
+def regrade(
+    previous: Results, name: str, questions: Sequence[Question], known: KnownArgs
+) -> Results:
+    """Grade the saved calls again. Runs that were errors stay errors."""
+    by_id = {q.id: q for q in questions}
+    runs = [
+        run
+        if run.error is not None
+        else run.model_copy(
+            update={
+                "problems": grade(
+                    by_id[run.question],
+                    [ToolCall(c.tool, c.args, failed=c.failed) for c in run.calls],
+                    known,
+                )
+            }
+        )
+        for run in previous.runs
+    ]
+    return previous.model_copy(update={"runs": runs, "regraded_from": name})
+
+
+def write(results: Results, folder: Path, name: str, questions: Sequence[Question]) -> Path:
+    """Write the JSON file and the readable page. Returns the path of the page."""
+    folder.mkdir(exist_ok=True)
+    suffix = "-regraded" if results.regraded_from is not None else ""
+    stem = f"{results.date}-{results.model}-{results.server_commit}{suffix}"
+    (folder / f"{stem}.json").write_text(
+        results.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    page = folder / f"{stem}.md"
+    page.write_text(to_markdown(name, results, questions), encoding="utf-8", newline="\n")
+    return page
+
+
 def git(*args: str) -> str:
     command = ["git", *args]
     return subprocess.run(  # noqa: S603
@@ -119,7 +158,14 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--timeout", type=int, default=180, help="seconds per run (default: 180)")
     parser.add_argument("--parallel", type=int, default=4, help="runs at a time (default: 4)")
     parser.add_argument("--save", action="store_true", help="write the results to the repository")
-    parser.add_argument(
+    again = parser.add_mutually_exclusive_group()
+    again.add_argument(
+        "--regrade",
+        type=Path,
+        metavar="JSON",
+        help="grade the calls in these results again, without running Claude",
+    )
+    again.add_argument(
         "--resume",
         type=Path,
         metavar="JSON",
@@ -127,7 +173,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     args = parser.parse_args(argv)
     args.claude = shutil.which("claude")
-    if args.claude is None:
+    if args.claude is None and args.regrade is None:
         parser.error("Claude Code isn't on the PATH")
     return args
 
@@ -161,6 +207,14 @@ def main(argv: list[str] | None = None) -> int:
     known = asyncio.run(known_arguments(server))
     raw = EVALS / ".runs" / f"{datetime.now(UTC):%Y%m%dT%H%M%S}"
     raw.mkdir(parents=True)
+    output = folder / "results" if args.save else raw
+
+    if args.regrade is not None:
+        previous = Results.model_validate_json(args.regrade.read_text(encoding="utf-8"))
+        results = regrade(previous, args.regrade.name, questions, known)
+        page = write(results, output, args.name, questions)
+        print(f"Passed {score(results.runs)}. Results: {page}")
+        return 0
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder_name:
         config = Path(folder_name) / "mcp.json"
@@ -189,14 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         api_cost_usd=round(cost + runner.cost, 2),
         runs=runs,
     )
-    output = folder / "results" if args.save else raw
-    output.mkdir(exist_ok=True)
-    stem = output / f"{results.date}-{args.model}-{results.server_commit}"
-    stem.with_name(f"{stem.name}.json").write_text(
-        results.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    page = stem.with_name(f"{stem.name}.md")
-    page.write_text(to_markdown(args.name, results, questions), encoding="utf-8", newline="\n")
+    page = write(results, output, args.name, questions)
     print(f"\nPassed {score(runs)}. API price ${results.api_cost_usd}. Results: {page}")
     return 1 if any(r.error is not None for r in runs) else 0
 

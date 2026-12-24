@@ -1,6 +1,8 @@
 import json
 import logging
 from collections.abc import AsyncIterator
+from datetime import datetime
+from typing import Any
 
 import pytest
 import respx
@@ -55,15 +57,15 @@ async def test_lists_the_tools(client: Client) -> None:
         assert tool.annotations.destructive_hint is False
         assert tool.annotations.idempotent_hint is True
         assert tool.annotations.open_world_hint is True
-    schema = tools["latest_headlines"].input_schema
-    assert schema["properties"]["source"]["$ref"] == "#/$defs/SourceId"
-    assert set(schema["$defs"]["SourceId"]["enum"]) == {
-        "guardian",
-        "vrt",
-        "standaard",
-        "nieuwsblad",
-        "gva",
-    }
+    for name in ("search_news", "latest_headlines"):
+        schema = tools[name].input_schema
+        assert set(schema["$defs"]["SourceId"]["enum"]) == {
+            "guardian",
+            "vrt",
+            "standaard",
+            "nieuwsblad",
+            "gva",
+        }
 
 
 async def test_list_sources(client: Client) -> None:
@@ -73,7 +75,7 @@ async def test_list_sources(client: Client) -> None:
     sources = {s["id"]: s for s in result.structured_content["sources"]}
     assert set(sources) == {"guardian", "vrt", "standaard", "nieuwsblad", "gva"}
     assert sources["guardian"]["capabilities"] == {"search": True, "full_text": True}
-    assert sources["vrt"]["capabilities"] == {"search": False, "full_text": False}
+    assert sources["vrt"]["capabilities"] == {"search": True, "full_text": False}
 
 
 async def test_sources_resource(client: Client) -> None:
@@ -91,7 +93,7 @@ async def test_latest_headlines_from_rss(client: Client, respx_mock: respx.MockR
     )
     assert not result.is_error
     assert result.structured_content is not None
-    assert result.structured_content["source"] == "standaard"
+    assert result.structured_content["sources"] == ["standaard"]
     items = result.structured_content["items"]
     assert [i["section"] for i in items] == ["Binnenland"]
     assert items[0]["paywalled"] is True
@@ -116,6 +118,107 @@ async def test_get_article(client: Client, respx_mock: respx.MockRouter) -> None
     assert not result.is_error
     assert result.structured_content is not None
     assert result.structured_content["body_text"].startswith("Europe\u2019s planned AI boom")
+    assert result.structured_content["cut"] is None
+
+
+async def test_get_article_in_parts(client: Client, respx_mock: respx.MockRouter) -> None:
+    route = respx_mock.get(f"{GUARDIAN_BASE_URL}/{ARTICLE_ID}").respond(
+        200, json=json.loads(read_fixture("guardian", "item.json"))
+    )
+
+    async def read(**arguments: int) -> dict[str, Any]:
+        result = await client.call_tool("get_article", {"id": ARTICLE_ID, **arguments})
+        assert result.structured_content is not None
+        return result.structured_content
+
+    full = (await read())["body_text"].split()
+    first = await read(max_words=10)
+    assert first["body_text"].split() == full[:10]
+    assert first["cut"] == (
+        f"Words 1 to 10 of {len(full)}. For the rest, call get_article again with start_word=11."
+    )
+    last = await read(start_word=11)
+    assert last["body_text"].split() == full[10:]
+    assert last["cut"] == f"Words 11 to {len(full)} of {len(full)}. This is the last part."
+    assert (await read(max_words=100_000))["cut"] is None
+    assert route.call_count == 1
+
+    result = await client.call_tool("get_article", {"id": ARTICLE_ID, "start_word": 100_000})
+    assert f"the text has {len(full)} words" in error_text(result)
+
+
+class TestSeveralSources:
+    @pytest.fixture(autouse=True)
+    def feeds(self, respx_mock: respx.MockRouter) -> None:
+        for feed in DEFAULT_FEEDS:
+            respx_mock.get(feed.url).respond(200, content=read_fixture("rss", f"{feed.id}.xml"))
+
+    async def test_headlines(self, client: Client) -> None:
+        result = await client.call_tool(
+            "latest_headlines", {"source": ["vrt", "gva", "vrt"], "limit": 2}
+        )
+        assert result.structured_content is not None
+        assert result.structured_content["sources"] == ["vrt", "gva"]
+        assert result.structured_content["failed"] == []
+        items = result.structured_content["items"]
+        assert sorted(i["source"] for i in items) == ["gva", "gva", "vrt", "vrt"]
+        dates = [datetime.fromisoformat(i["published_at"]) for i in items]
+        assert dates == sorted(dates, reverse=True)
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments"), [("latest_headlines", {}), ("search_news", {"query": "de OR het"})]
+    )
+    async def test_one_source_down(
+        self, client: Client, respx_mock: respx.MockRouter, tool: str, arguments: dict[str, object]
+    ) -> None:
+        respx_mock.get(STANDAARD.url).respond(403)
+        result = await client.call_tool(tool, {"source": ["vrt", "standaard"], **arguments})
+        assert not result.is_error
+        assert result.structured_content is not None
+        assert {i["source"] for i in result.structured_content["items"]} == {"vrt"}
+        assert result.structured_content["failed"] == [
+            {"source": "standaard", "error": "The De Standaard feed returned HTTP 403."}
+        ]
+
+    async def test_all_sources_down(self, client: Client, respx_mock: respx.MockRouter) -> None:
+        for feed in DEFAULT_FEEDS:
+            respx_mock.get(feed.url).respond(403)
+        result = await client.call_tool("latest_headlines", {"source": ["vrt", "standaard"]})
+        text = error_text(result)
+        assert "Every source failed" in text
+        assert "vrt: The VRT NWS feed returned HTTP 403." in text
+        assert "standaard: The De Standaard feed returned HTTP 403." in text
+
+    async def test_a_missing_key_does_not_hide_the_other_sources(
+        self, keyless_client: Client
+    ) -> None:
+        result = await keyless_client.call_tool("latest_headlines", {"source": ["guardian", "vrt"]})
+        assert result.structured_content is not None
+        assert result.structured_content["items"]
+        [failure] = result.structured_content["failed"]
+        assert failure["source"] == "guardian"
+        assert "news-mcp setup" in failure["error"]
+
+    async def test_search_adds_up_totals(
+        self, client: Client, respx_mock: respx.MockRouter
+    ) -> None:
+        respx_mock.get(f"{GUARDIAN_BASE_URL}/search").respond(
+            200, json=json.loads(read_fixture("guardian", "search.json"))
+        )
+        arguments = {"query": "anzegem", "source": ["vrt", "guardian"], "page_size": 3}
+        newest = (await client.call_tool("search_news", arguments)).structured_content
+        assert newest is not None
+        assert (newest["total"], newest["pages"]) == (25759, 8586)
+        assert [i["source"] for i in newest["items"]] == ["vrt", *["guardian"] * 3]
+        best = await client.call_tool(
+            "search_news",
+            {**arguments, "source": ["guardian", "vrt"], "order_by": "relevance"},
+        )
+        assert best.structured_content is not None
+        assert [i["source"] for i in best.structured_content["items"]] == [
+            *["guardian"] * 3,
+            "vrt",
+        ]
 
 
 class TestWithoutGuardianKey:
@@ -164,6 +267,12 @@ async def test_rss_works_without_a_key(
             "from_date must be on or before to_date",
         ),
         ("search_news", {"query": "   "}, "Invalid search"),
+        ("search_news", {"query": "(x", "source": "vrt"}, "Can't read the query"),
+        ("search_news", {"query": "x", "page": 0}, "page"),
+        ("search_news", {"query": "x", "order_by": "oldest"}, "order_by"),
+        ("latest_headlines", {"source": []}, "source"),
+        ("latest_headlines", {"source": ["vrt", "hln"]}, "source"),
+        ("get_article", {"id": ARTICLE_ID, "max_words": 0}, "max_words"),
         ("search_news", {"query": "x", "from_date": "15/12/2026"}, "from_date"),
         ("latest_headlines", {"source": "hln"}, "source"),
         ("get_article", {"id": "search"}, "not a Guardian article id"),

@@ -8,7 +8,7 @@ import respx
 from mcp import Client
 from pydantic import ValidationError
 
-from evals.__main__ import split_for_resume
+from evals.__main__ import regrade, split_for_resume
 from evals.claude_cli import RunError, clean_env, parse
 from evals.grader import ToolCall, grade
 from evals.news.server import mock_upstreams
@@ -42,6 +42,8 @@ class TestGrader:
             ("Gent", "Aalst", False),
             (5, 5, True),
             (5, 10, False),
+            ("Gent", ["gent"], True),
+            ("Gent", ["Gent", "Aalst"], False),
             (["Economie", "Bedrijven"], "bedrijven", True),
             (["Economie", "Bedrijven"], "Sport", False),
             ({"contains": ["climate|cop"]}, "COP31 AND summit", True),
@@ -93,6 +95,21 @@ class TestGrader:
         q = question(max_calls=1, expect=[{"tool": "search"}])
         assert grade(q, [ToolCall("list_sources", {}), search()], KNOWN) == []
         assert grade(q, [search(), search()], KNOWN) == ["made 2 calls instead of at most 1"]
+
+    def test_an_allowed_tool_may_have_a_limit(self) -> None:
+        q = question(expect=[{"tool": "search"}], allow=[{"tool": "read", "max": 2}])
+        read = ToolCall("read", {"id": "a"})
+        assert grade(q, [search(), read, read], KNOWN) == []
+        assert grade(q, [search(), read, read, read], KNOWN) == [
+            "made 3 calls to read instead of at most 2"
+        ]
+
+    def test_an_allowed_call_may_need_certain_arguments(self) -> None:
+        q = question(allow=[{"tool": "search", "args": {"section": "world"}}])
+        assert grade(q, [search(section="world")], KNOWN) == []
+        assert grade(q, [search(section="world"), search()], KNOWN) == [
+            "called search, which this question doesn't need"
+        ]
 
 
 def init(**changes: object) -> dict[str, object]:
@@ -211,15 +228,33 @@ def test_resuming_repeats_only_the_errors() -> None:
     assert jobs == [(a, 2)]
 
 
+def test_regrading_keeps_the_calls_and_the_errors() -> None:
+    before = example_results()
+    questions = [question(id="a", expect=[{"tool": "read"}], allow=["search"]), question(id="b")]
+    after = regrade(before, "old.json", questions, KNOWN)
+    assert [r.calls for r in after.runs] == [r.calls for r in before.runs]
+    assert after.runs[0].problems == ["no successful call matches read()"]
+    assert after.runs[1].error == "timed out"
+    assert after.runs[2].passed
+    assert "[`old.json`](old.json)" in to_markdown("news", after, questions)
+
+
 def test_report_keeps_gaps_and_errors_apart() -> None:
     questions = [question(id="a"), question(id="b", gap="no paging")]
     page = to_markdown("news", example_results(), questions)
     assert "Without the known gaps: 1/1 (100%)" in page
     assert "Known gaps: 0/2 (0%)" in page
     assert "All questions: 1/3 (33%)" in page
+    assert "| g (known gap) | 0/2 (0%) |" in page
     assert "| `a` | g | 1/1 (100%) | 2.0 |" in page
     assert "`a` run 2: timed out" in page
     assert "Run 1: wrong tool. Made: no calls" in page
+
+
+def test_report_without_gaps_has_one_score() -> None:
+    page = to_markdown("news", example_results(), [question(id="a"), question(id="b")])
+    assert "**All questions: 1/3 (33%)**" in page
+    assert "nown gaps" not in page
 
 
 class TestNewsQuestions:
@@ -236,7 +271,7 @@ class TestNewsQuestions:
             tools = (await client.list_tools()).tools
         known = {t.name: set(t.input_schema.get("properties", {})) for t in tools}
         for q in QUESTIONS:
-            assert set(q.allow) <= set(known), q.id
+            assert {a.tool for a in q.allow} <= set(known), q.id
             possible = all(
                 e.tool in known and all(known[e.tool] & set(a.split("|")) for a in e.args)
                 for e in q.expect
@@ -252,6 +287,8 @@ class TestNewsQuestions:
                 for source in ("vrt", "standaard", "nieuwsblad", "gva")
             ),
             ("latest_headlines", {"source": "guardian", "section": "world"}, "world/"),
+            ("search_news", {"query": "spoorstaking", "source": ["vrt", "gva"]}, "Spoorstaking"),
+            ("search_news", {"query": "wind", "page": 2}, "part 11"),
             (
                 "search_news",
                 {"query": "coral reefs", "from_date": "2026-11-01", "to_date": "2026-11-03"},
