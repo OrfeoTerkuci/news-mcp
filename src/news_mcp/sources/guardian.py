@@ -131,9 +131,12 @@ class GuardianSource:
     async def search(self, query: SearchQuery) -> SearchResults:
         params: dict[str, str | int] = {
             "q": query.query,
-            "order-by": "newest",
+            "order-by": query.order_by,
+            "page": query.page,
             "page-size": query.page_size,
         }
+        if query.headline_only:
+            params["query-fields"] = "headline"
         if query.from_date is not None:
             params["from-date"] = query.from_date.isoformat()
         if query.to_date is not None:

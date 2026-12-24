@@ -93,8 +93,23 @@ class TestSearch:
         assert params["section"] == "business"
         assert params["page-size"] == "5"
         assert params["order-by"] == "newest"
+        assert params["page"] == "1"
+        assert "query-fields" not in params
         assert params["show-fields"] == "trailText,byline"
         assert params["api-key"] == "test-key"
+
+    async def test_sends_page_order_and_headline_only(
+        self, respx_mock: respx.MockRouter, clock: FakeClock
+    ) -> None:
+        route = respx_mock.get(SEARCH_URL).respond(200, json=guardian_json("empty_search"))
+        source = make_source(clock)
+        await source.search(SearchQuery(query="x", page=2))
+        assert route.calls.last.request.url.params["page"] == "2"
+        await source.search(SearchQuery(query="x", order_by="relevance"))
+        assert route.calls.last.request.url.params["order-by"] == "relevance"
+        await source.search(SearchQuery(query="x", headline_only=True))
+        assert route.calls.last.request.url.params["query-fields"] == "headline"
+        assert route.call_count == 3
 
     async def test_repeated_search_is_cached(
         self, respx_mock: respx.MockRouter, clock: FakeClock

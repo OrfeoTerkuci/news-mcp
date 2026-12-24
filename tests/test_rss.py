@@ -7,7 +7,7 @@ from news_mcp.config import DEFAULT_FEEDS, FeedConfig
 from news_mcp.errors import NotFoundError, UnsupportedOperationError, UpstreamError
 from news_mcp.models import SearchQuery
 from news_mcp.sources.rss import RssSource, parse_feed
-from news_mcp.text import html_to_text
+from news_mcp.text import cut_words, html_to_text
 from news_mcp.upstream.client import UpstreamClient
 from tests.conftest import FakeClock, read_fixture
 
@@ -138,10 +138,6 @@ class TestRssSource:
         items = await make_source(config, clock).latest(section=None, limit=1)
         assert len(items) == 1
 
-    async def test_search_is_unsupported(self, clock: FakeClock) -> None:
-        with pytest.raises(UnsupportedOperationError, match="latest_headlines"):
-            await make_source(VRT, clock).search(SearchQuery(query="x"))
-
     async def test_get_article_is_unsupported(self, clock: FakeClock) -> None:
         with pytest.raises(UnsupportedOperationError, match="headlines and teasers only"):
             await make_source(VRT, clock).get_article("anything")
@@ -149,8 +145,87 @@ class TestRssSource:
     def test_info(self, clock: FakeClock) -> None:
         info = make_source(VRT, clock).info
         assert info.kind == "rss"
-        assert info.capabilities.search is False
+        assert info.capabilities.search is True
         assert info.available is True
+
+
+def feed_of(*items: tuple[str, str, int]) -> bytes:
+    """A feed of (title, teaser, day in December 2026)."""
+    entries = "".join(
+        f"<item><title>{title}</title><description>{teaser}</description>"
+        f"<link>https://www.standaard.be/{n}</link><category>Sport</category>"
+        f"<pubDate>{day:02} Dec 2026 12:00:00 GMT</pubDate></item>"
+        for n, (title, teaser, day) in enumerate(items)
+    )
+    return f"<rss version='2.0'><channel>{entries}</channel></rss>".encode()
+
+
+class TestRssSearch:
+    @pytest.fixture
+    def source(self, respx_mock: respx.MockRouter, clock: FakeClock) -> RssSource:
+        content = feed_of(
+            ("Weer", "Regen na de staking", 14),
+            ("Staking op het spoor", "", 13),
+            ("Staking voorbij", "Na de staking rijdt alles weer", 12),
+            ("Voetbal", "Bekerduels geloot", 11),
+        )
+        respx_mock.get(STANDAARD.url).respond(200, content=content)
+        return make_source(STANDAARD, clock)
+
+    async def titles(self, source: RssSource, **fields: object) -> list[str]:
+        query = SearchQuery.model_validate({"query": "staking", **fields})
+        return [h.title for h in (await source.search(query)).items]
+
+    async def test_newest_first(self, source: RssSource) -> None:
+        assert await self.titles(source) == ["Weer", "Staking op het spoor", "Staking voorbij"]
+
+    async def test_relevance(self, source: RssSource) -> None:
+        titles = await self.titles(source, order_by="relevance")
+        assert titles == ["Staking voorbij", "Staking op het spoor", "Weer"]
+
+    async def test_headline_only(self, source: RssSource) -> None:
+        titles = await self.titles(source, headline_only=True)
+        assert titles == ["Staking op het spoor", "Staking voorbij"]
+
+    async def test_dates_are_inclusive(self, source: RssSource) -> None:
+        titles = await self.titles(source, from_date="2026-12-13", to_date="2026-12-13")
+        assert titles == ["Staking op het spoor"]
+
+    async def test_pages(self, source: RssSource) -> None:
+        result = await source.search(SearchQuery(query="staking", page=2, page_size=2))
+        assert (result.total, result.page, result.pages) == (3, 2, 2)
+        assert [h.title for h in result.items] == ["Staking voorbij"]
+        assert await self.titles(source, page=3, page_size=2) == []
+
+    async def test_no_match(self, source: RssSource) -> None:
+        result = await source.search(SearchQuery(query="verkiezingen"))
+        assert (result.total, result.pages, result.items) == (0, 0, [])
+
+    async def test_unknown_section(self, source: RssSource) -> None:
+        with pytest.raises(NotFoundError, match="Sections in it right now: Sport"):
+            await self.titles(source, section="Weer")
+
+    async def test_uses_the_cached_feed(
+        self, source: RssSource, respx_mock: respx.MockRouter
+    ) -> None:
+        await source.latest(section=None, limit=1)
+        await self.titles(source)
+        await self.titles(source, page=2)
+        assert respx_mock.calls.call_count == 1
+
+
+class TestCutWords:
+    @pytest.mark.parametrize(
+        ("start", "limit", "expected"),
+        [
+            (1, None, ("one two\nthree  four", 4, 4)),
+            (1, 3, ("one two\nthree", 3, 4)),
+            (3, 10, ("three  four", 4, 4)),
+            (5, 1, ("", 4, 4)),
+        ],
+    )
+    def test_cut(self, start: int, limit: int | None, expected: tuple[str, int, int]) -> None:
+        assert cut_words(" one two\nthree  four ", start, limit) == expected
 
 
 class TestHtmlToText:

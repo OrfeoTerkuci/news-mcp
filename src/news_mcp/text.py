@@ -1,5 +1,6 @@
-"""Turning upstream HTML snippets into plain text."""
+"""Turning upstream HTML snippets into plain text, and cutting long texts."""
 
+import re
 from html.parser import HTMLParser
 from typing import override
 
@@ -30,3 +31,15 @@ def html_to_text(value: str | None) -> str | None:
     parser.close()
     text = " ".join("".join(parser.parts).split())
     return text or None
+
+
+def cut_words(text: str, start: int, limit: int | None) -> tuple[str, int, int]:
+    """Return at most ``limit`` words from word ``start`` (from 1), the last word's number, and
+    the number of words in the whole text. Line breaks between the words are kept.
+    """
+    words = list(re.finditer(r"\S+", text))
+    chosen = words[start - 1 :] if limit is None else words[start - 1 : start - 1 + limit]
+    if not chosen:
+        return "", start - 1, len(words)
+    part = text[chosen[0].start() : chosen[-1].end()]
+    return part, start - 1 + len(chosen), len(words)

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sys
-from collections.abc import AsyncGenerator, Generator, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import date
@@ -18,13 +18,16 @@ from pydantic import Field, TypeAdapter, ValidationError
 from news_mcp import __version__
 from news_mcp.config import GUARDIAN_BASE_URL, GUARDIAN_KEY_HELP, Settings
 from news_mcp.credentials import with_stored_key
-from news_mcp.errors import ConfigError, NewsError
+from news_mcp.errors import ConfigError, InvalidInputError, NewsError
 from news_mcp.log import configure_logging
 from news_mcp.models import (
     Article,
+    Headline,
     HeadlineList,
     SearchQuery,
     SearchResults,
+    SortOrder,
+    SourceFailure,
     SourceId,
     SourceInfo,
     SourceList,
@@ -32,6 +35,7 @@ from news_mcp.models import (
 from news_mcp.sources.base import NewsSource
 from news_mcp.sources.guardian import GuardianSource
 from news_mcp.sources.rss import RssSource
+from news_mcp.text import cut_words
 from news_mcp.upstream.client import UpstreamClient
 from news_mcp.upstream.ratelimit import RateLimiter
 
@@ -40,7 +44,7 @@ logger = logging.getLogger(__name__)
 INSTRUCTIONS = """\
 News from The Guardian (English, searchable, full article text) and four Belgian
 Dutch-language sources via RSS: VRT NWS, De Standaard, Het Nieuwsblad and Gazet van
-Antwerpen (headlines and teasers only). Call list_sources to see what each supports.
+Antwerpen (current headlines and teasers only). Call list_sources to see what each supports.
 Always give the article URL when citing a story.
 """
 
@@ -97,12 +101,56 @@ def _sources(ctx: Context[AppContext]) -> Mapping[SourceId, NewsSource]:
     return ctx.request_context.lifespan_context.sources
 
 
+type OneOrMoreSources = SourceId | Annotated[list[SourceId], Field(min_length=1)]
+
+
+async def _ask_each[T](
+    ctx: Context[AppContext],
+    source: SourceId | list[SourceId],
+    ask: Callable[[NewsSource], Awaitable[T]],
+) -> tuple[dict[SourceId, T], list[SourceFailure]]:
+    """Ask the sources at the same time. One that fails is reported next to the others' answers;
+    it is only an error if none of them answered.
+    """
+    ids = list(dict.fromkeys([source] if isinstance(source, str) else source))
+
+    async def attempt(source_id: SourceId) -> T | NewsError:
+        try:
+            return await ask(_sources(ctx)[source_id])
+        except NewsError as exc:
+            return exc
+
+    outcomes = dict(zip(ids, await asyncio.gather(*map(attempt, ids)), strict=True))
+    errors = {i: o for i, o in outcomes.items() if isinstance(o, NewsError)}
+    if len(errors) == len(ids):
+        if len(ids) == 1:
+            raise errors[ids[0]]
+        raise NewsError("Every source failed. " + " ".join(f"{i}: {e}" for i, e in errors.items()))
+    for source_id, exc in errors.items():
+        logger.info(
+            "source failed",
+            extra={"source": source_id, "error": type(exc).__name__, "detail": str(exc)},
+        )
+    return (
+        {i: o for i, o in outcomes.items() if not isinstance(o, NewsError)},
+        [SourceFailure(source=i, error=str(e)) for i, e in errors.items()],
+    )
+
+
+def _newest_first(items: Iterable[Headline]) -> list[Headline]:
+    return sorted(items, key=lambda h: h.published_at, reverse=True)
+
+
 async def search_news(
     query: Annotated[
         str,
         Field(description="Search terms. Supports AND, OR, NOT and quoted phrases."),
     ],
     ctx: Context[AppContext],
+    source: Annotated[
+        OneOrMoreSources,
+        Field(description="Source id, or a list of them to search several in one call."),
+    ] = "guardian",
     from_date: Annotated[
         date | None, Field(description="Earliest publication date, YYYY-MM-DD.")
     ] = None,
@@ -111,14 +159,30 @@ async def search_news(
     ] = None,
     section: Annotated[
         str | None,
-        Field(description="Guardian section id, e.g. world, politics, technology, business."),
+        Field(
+            description=(
+                "Guardian: a section id, e.g. world, politics, technology, business. "
+                "Belgian sources: a category in Dutch."
+            )
+        ),
     ] = None,
-    page_size: Annotated[int, Field(ge=1, le=50, description="Number of results.")] = 10,
+    headline_only: Annotated[
+        bool, Field(description="Match headlines only, which leaves out passing mentions.")
+    ] = False,
+    order_by: Annotated[
+        SortOrder, Field(description="newest, or relevance for the best matches first.")
+    ] = "newest",
+    page: Annotated[
+        int, Field(ge=1, description="Page of results; `pages` in the result says how many.")
+    ] = 1,
+    page_size: Annotated[
+        int, Field(ge=1, le=50, description="Number of results per page, for each source.")
+    ] = 10,
 ) -> SearchResults:
-    """Search Guardian articles, newest first.
+    """Search the Guardian's articles, or the Belgian sources' current headlines.
 
-    Only the Guardian can be searched; for the Belgian sources use latest_headlines.
-    Pass a result's id to get_article for the full text.
+    The Belgian sources have no archive: only the headlines and teasers in their feeds right now
+    are searched, so use Dutch words. Pass a Guardian result's id to get_article for the full text.
     """
     if from_date is not None and to_date is not None and from_date > to_date:
         raise ToolError("from_date must be on or before to_date.")
@@ -129,11 +193,24 @@ async def search_news(
                 from_date=from_date,
                 to_date=to_date,
                 section=section,
+                headline_only=headline_only,
+                order_by=order_by,
+                page=page,
                 page_size=page_size,
             )
         except ValidationError as exc:
             raise ToolError(f"Invalid search: {exc.errors()[0]['msg']}") from exc
-        return await _sources(ctx)["guardian"].search(search)
+        results, failed = await _ask_each(ctx, source, lambda s: s.search(search))
+    items = [h for r in results.values() for h in r.items]
+    return SearchResults(
+        query=search.query,
+        total=sum(r.total for r in results.values()),
+        page=page,
+        pages=max(r.pages for r in results.values()),
+        # Relevance can't be compared between sources, so those stay grouped by source.
+        items=_newest_first(items) if order_by == "newest" else items,
+        failed=failed,
+    )
 
 
 async def get_article(
@@ -142,17 +219,41 @@ async def get_article(
         Field(description="Guardian article id from search_news or latest_headlines, or its URL."),
     ],
     ctx: Context[AppContext],
+    max_words: Annotated[
+        int | None,
+        Field(ge=1, description="Return at most this many words. Leave out for the full text."),
+    ] = None,
+    start_word: Annotated[
+        int, Field(ge=1, description="First word to return, to go on after a cut text.")
+    ] = 1,
 ) -> Article:
-    """Get the full text of a Guardian article.
+    """Get the text of a Guardian article: all of it, or at most max_words words.
+
+    If the text was cut, `cut` in the result says which part this is and how to get the rest.
 
     The Belgian sources only publish headlines and teasers; link to those instead.
     """
     with reporting_errors():
-        return await _sources(ctx)["guardian"].get_article(id)
+        article = await _sources(ctx)["guardian"].get_article(id)
+        text, last, total = cut_words(article.body_text, start_word, max_words)
+        if start_word > max(total, 1):
+            raise InvalidInputError(f"start_word is {start_word}, but the text has {total} words.")
+    if start_word == 1 and last == total:
+        return article
+    rest = (
+        f"For the rest, call get_article again with start_word={last + 1}."
+        if last < total
+        else "This is the last part."
+    )
+    cut = f"Words {start_word} to {last} of {total}. {rest}"
+    return article.model_copy(update={"body_text": text, "cut": cut})
 
 
 async def latest_headlines(
-    source: Annotated[SourceId, Field(description="Source id, as listed by list_sources.")],
+    source: Annotated[
+        OneOrMoreSources,
+        Field(description="Source id, or a list of them to get several in one call."),
+    ],
     ctx: Context[AppContext],
     section: Annotated[
         str | None,
@@ -163,12 +264,17 @@ async def latest_headlines(
             )
         ),
     ] = None,
-    limit: Annotated[int, Field(ge=1, le=50, description="Number of headlines.")] = 10,
+    limit: Annotated[int, Field(ge=1, le=50, description="Number of headlines per source.")] = 10,
 ) -> HeadlineList:
-    """Get the newest headlines from one source, optionally from one section."""
+    """Get the newest headlines from one or more sources, optionally from one section."""
     with reporting_errors():
-        items = await _sources(ctx)[source].latest(section, limit)
-    return HeadlineList(source=source, section=section, items=items)
+        headlines, failed = await _ask_each(ctx, source, lambda s: s.latest(section, limit))
+    return HeadlineList(
+        sources=list(headlines),
+        section=section,
+        items=_newest_first(h for items in headlines.values() for h in items),
+        failed=failed,
+    )
 
 
 async def list_sources(ctx: Context[AppContext]) -> SourceList:
