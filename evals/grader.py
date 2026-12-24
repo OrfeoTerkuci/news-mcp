@@ -79,6 +79,8 @@ def _accepts(rule: Rule, value: object) -> bool:
     if isinstance(rule, Contains):
         text = _normalise(value)
         return all(any(o in text for o in _normalise(c).split("|")) for c in rule.contains)
+    if isinstance(value, list) and len(value) == 1:
+        value = value[0]  # a list of one is the same request as the item itself
     accepted = rule if isinstance(rule, tuple) else (rule,)
     return _normalise(value) in map(_normalise, accepted)
 

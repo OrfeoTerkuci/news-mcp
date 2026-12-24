@@ -65,9 +65,15 @@ def to_markdown(name: str, results: Results, questions: Sequence[Question]) -> s
             "",
         ]
     lines += [
-        f"- **Without the known gaps: {score(current)}**",
-        f"- Known gaps: {score(gaps)}",
-        f"- All questions: {score(results.runs)}",
+        *(
+            [
+                f"- **Without the known gaps: {score(current)}**",
+                f"- Known gaps: {score(gaps)}",
+                f"- All questions: {score(results.runs)}",
+            ]
+            if gaps
+            else [f"- **All questions: {score(results.runs)}**"]
+        ),
         f"- Errors, not counted above: {len(errors)}",
         "",
         "| | |",
@@ -76,6 +82,16 @@ def to_markdown(name: str, results: Results, questions: Sequence[Question]) -> s
         f"| Claude Code | {results.claude_code} |",
         f"| Server | commit `{results.server_commit}`{changed} |",
         f"| Runs | {results.runs_per_question} per question, {len(results.runs)} in total |",
+        "",
+        "## Per group",
+        "",
+        "| Group | Passed |",
+        "|---|---|",
+        *(
+            f"| {group} | {score(r for q in members for r in by_question[q.id])} |"
+            for group in dict.fromkeys(map(_group, questions))
+            for members in [[q for q in questions if _group(q) == group]]
+        ),
         "",
         "## Per question",
         "",

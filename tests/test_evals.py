@@ -42,6 +42,8 @@ class TestGrader:
             ("Gent", "Aalst", False),
             (5, 5, True),
             (5, 10, False),
+            ("Gent", ["gent"], True),
+            ("Gent", ["Gent", "Aalst"], False),
             (["Economie", "Bedrijven"], "bedrijven", True),
             (["Economie", "Bedrijven"], "Sport", False),
             ({"contains": ["climate|cop"]}, "COP31 AND summit", True),
@@ -243,9 +245,16 @@ def test_report_keeps_gaps_and_errors_apart() -> None:
     assert "Without the known gaps: 1/1 (100%)" in page
     assert "Known gaps: 0/2 (0%)" in page
     assert "All questions: 1/3 (33%)" in page
+    assert "| g (known gap) | 0/2 (0%) |" in page
     assert "| `a` | g | 1/1 (100%) | 2.0 |" in page
     assert "`a` run 2: timed out" in page
     assert "Run 1: wrong tool. Made: no calls" in page
+
+
+def test_report_without_gaps_has_one_score() -> None:
+    page = to_markdown("news", example_results(), [question(id="a"), question(id="b")])
+    assert "**All questions: 1/3 (33%)**" in page
+    assert "nown gaps" not in page
 
 
 class TestNewsQuestions:
@@ -278,6 +287,8 @@ class TestNewsQuestions:
                 for source in ("vrt", "standaard", "nieuwsblad", "gva")
             ),
             ("latest_headlines", {"source": "guardian", "section": "world"}, "world/"),
+            ("search_news", {"query": "spoorstaking", "source": ["vrt", "gva"]}, "Spoorstaking"),
+            ("search_news", {"query": "wind", "page": 2}, "part 11"),
             (
                 "search_news",
                 {"query": "coral reefs", "from_date": "2026-11-01", "to_date": "2026-11-03"},
