@@ -35,6 +35,8 @@ class Results(BaseModel):
     uncommitted_changes: bool
     runs_per_question: int
     api_cost_usd: float
+    regraded_from: str | None = None
+    """The results whose saved calls were graded again, after a change to the questions."""
     runs: list[Run]
 
 
@@ -53,9 +55,16 @@ def to_markdown(name: str, results: Results, questions: Sequence[Question]) -> s
     errors = [r for r in results.runs if r.error is not None]
     changed = " plus uncommitted changes" if results.uncommitted_changes else ""
 
-    lines = [
-        f"# Tool-use eval: {name}, {results.date}",
-        "",
+    regraded = " (regraded)" if results.regraded_from is not None else ""
+
+    lines = [f"# Tool-use eval: {name}, {results.date}{regraded}", ""]
+    if results.regraded_from is not None:
+        lines += [
+            f"The saved calls of [`{results.regraded_from}`]({results.regraded_from}), "
+            "graded again with corrected questions. Claude was not run again.",
+            "",
+        ]
+    lines += [
         f"- **Without the known gaps: {score(current)}**",
         f"- Known gaps: {score(gaps)}",
         f"- All questions: {score(results.runs)}",

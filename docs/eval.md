@@ -38,6 +38,23 @@ No run ended in an error. What failed, outside the known gaps:
 
 Every run is in the [full results](../evals/news/results/2026-12-23-claude-sonnet-5-6-012ee3d.md).
 
+## Corrected questions
+
+The rule for opening articles is now the same for every question about what the Guardian wrote on a
+topic: **after the right search, Claude may open up to 5 articles**. Results only have a teaser, so
+reading a few helps to answer. Five is half a default page of results; more than that is opening
+whatever the search returned.
+
+The saved calls of the first run, graded again with this rule, pass **66 of 75 (88%)** instead of
+57. Claude was not run again ([regraded
+results](../evals/news/results/2026-12-23-claude-sonnet-5-6-012ee3d-regraded.md)).
+
+- `search-plain`, `search-month-nl` and `headlines-and-search` now pass: Claude opened one to three
+  articles.
+- `search-dates` still fails: it opened all 15.
+- The other 6 failures stay. Searching the Guardian doesn't answer a question about De Standaard's
+  archive or full text, and fetching 50 headlines to find Gent ignores the section made for it.
+
 ## What it doesn't tell you
 
 - **Whether the answer is right.** Only the calls are graded. For the "not possible" questions,

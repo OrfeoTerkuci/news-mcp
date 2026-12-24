@@ -23,15 +23,21 @@ def grade(question: Question, calls: Sequence[ToolCall], known_args: KnownArgs) 
     later call does: recovering from an error message is what the messages are for.
     """
     expected_tools = {e.tool for e in question.expect}
-    unexpected = {c.tool for c in calls} - expected_tools - set(question.allow)
+    allowed = [[c for c in calls if _fits(a, c, known_args)] for a in question.allow]
+    extra = [c for c in calls if not any(c in group for group in allowed)]
+    unexpected = {c.tool for c in extra} - expected_tools
     problems = [f"called {tool}, which this question doesn't need" for tool in sorted(unexpected)]
     problems.extend(
         f"no successful call matches {describe(expected)}"
         for expected in question.expect
-        if not any(_matches(expected, call, known_args) for call in calls)
+        if not any(not call.failed and _fits(expected, call, known_args) for call in calls)
     )
+    for rule, group in zip(question.allow, allowed, strict=True):
+        made = sum(not c.failed for c in group)
+        if rule.max is not None and made > rule.max:
+            problems.append(f"made {made} calls to {rule.tool} instead of at most {rule.max}")
 
-    counted = sum(not c.failed and c.tool not in question.allow for c in calls)
+    counted = sum(not c.failed for c in extra)
     if question.max_calls is not None and counted > question.max_calls:
         problems.append(f"made {counted} calls instead of at most {question.max_calls}")
     return problems
@@ -53,8 +59,8 @@ def _describe(name: str, rule: Rule) -> str:
             return f"{name}={rule}"
 
 
-def _matches(expected: ExpectedCall, call: ToolCall, known_args: KnownArgs) -> bool:
-    if call.failed or call.tool != expected.tool:
+def _fits(expected: ExpectedCall, call: ToolCall, known_args: KnownArgs) -> bool:
+    if call.tool != expected.tool:
         return False
     # The server ignores arguments it doesn't have, so a made-up one achieves nothing.
     known = known_args.get(call.tool, frozenset())
