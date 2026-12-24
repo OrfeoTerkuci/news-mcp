@@ -8,16 +8,15 @@ The Guardian and four Belgian news sites.
 - **The Guardian** (English), through the [Open Platform](https://open-platform.theguardian.com/)
   API: search, latest articles per section, and full article text.
 - **VRT NWS, De Standaard, Het Nieuwsblad and Gazet van Antwerpen** (Dutch), through their public
-  RSS feeds: headlines, teasers, links and dates. The server does not fetch or scrape the
+  RSS feeds: current headlines, teasers, links and dates, which can be searched too. The server does not fetch or scrape the
   articles themselves. Paywalled items are marked as such.
 
 I built it to practise integration work against real upstreams: one adapter interface over a
 rate-limited JSON API and plain RSS/Atom feeds, with retries, client-side rate limiting, caching,
 clear errors and tests that never touch the network. See the [design notes](docs/design-notes.md).
 
-Whether Claude picks the right tool with the right arguments is measured. In the first
-[tool-use eval](#tool-use-eval), 57 of 75 runs passed (76%). Another 15 runs tested features the
-server doesn't have yet; as expected, none passed.
+Whether Claude picks the right tool with the right arguments is measured. In the latest
+[tool-use eval](#tool-use-eval), 80 of 90 runs passed (89%).
 
 ## Example questions
 
@@ -25,14 +24,16 @@ server doesn't have yet; as expected, none passed.
 |---|---|
 | "Wat is het laatste nieuws van VRT NWS?" | `latest_headlines(source="vrt")` |
 | "Geef me de 5 nieuwste koppen van Het Nieuwsblad." | `latest_headlines(source="nieuwsblad", limit=5)` |
-| "Vergelijk de laatste koppen van VRT NWS en De Standaard." | `latest_headlines`, once per source |
-| "What are the latest stories in the Guardian's technology section?" | `latest_headlines(source="guardian", section="technology")` |
+| "Vergelijk de laatste koppen van VRT NWS en De Standaard." | `latest_headlines(source=["vrt", "standaard"])` |
+| "Zoek in de Belgische nieuwsbronnen naar koppen over de spoorstaking." | `search_news(query="staking OR spoorstaking OR …", source=["vrt", "standaard", "nieuwsblad", "gva"])` |
 | "Search the Guardian for the exact phrase 'right to repair'." | `search_news(query='"right to repair"')` |
+| "Search the Guardian for 'wind energy' and show me the second page of results, with 10 results per page." | `search_news(query='"wind energy"', page=2, page_size=10)` |
 | "Find the most recent Guardian article about coral reefs, read it in full and summarise it." | `search_news`, then `get_article` |
+| "Show me only the first 100 words of https://www.theguardian.com/…" | `get_article(id="https://www.theguardian.com/…", max_words=100)` |
 | "Which sections can I ask for, for each of your news sources?" | `list_sources()` |
 
 These come from the eval, and Claude chose these tools in all three runs of each. It sometimes adds
-optional arguments, such as `page_size`.
+optional arguments, such as `page_size`, or searches a second time with other words.
 
 ## Quick start
 
@@ -137,10 +138,14 @@ The rest of the configuration stays the same:
 
 | Tool | Arguments | Returns |
 |---|---|---|
-| `search_news` | `query`, `from_date`, `to_date` (YYYY-MM-DD), `section`, `page_size` (1–50, default 10) | Guardian articles matching the query, newest first, with the total number of matches. Only the Guardian can be searched. |
-| `get_article` | `id`: a Guardian article id or URL | The full article text, with headline, byline, date and word count. Guardian only. |
-| `latest_headlines` | `source` (`guardian`, `vrt`, `standaard`, `nieuwsblad`, `gva`), `section`, `limit` (1–50, default 10) | The newest items from one source, optionally from one section. |
+| `search_news` | `query`, `source` (one or a list, default `guardian`), `from_date`, `to_date` (YYYY-MM-DD), `section`, `headline_only`, `order_by` (`newest` or `relevance`), `page`, `page_size` (1–50, default 10) | Matching Guardian articles, or matching items in the current Belgian feeds, with the total number of matches and pages. |
+| `get_article` | `id` (a Guardian article id or URL), `max_words`, `start_word` | The article text, with headline, byline, date and word count. The full text by default; a cut text says how to get the rest. Guardian only. |
+| `latest_headlines` | `source` (one or a list), `section`, `limit` (1–50, default 10) | The newest items from the sources, optionally from one section. |
 | `list_sources` | none | Each source with its language, capabilities, availability, and the section names it uses. |
+
+The source ids are `guardian`, `vrt`, `standaard`, `nieuwsblad` and `gva`. With several sources,
+`limit` and `page_size` count per source. If one of them fails, the others' results still come back,
+and `failed` says what went wrong.
 
 Section names differ per source:
 - Guardian sections are lowercase ids such as `world`, `politics` or `technology`.
@@ -174,18 +179,25 @@ the right tool, with the right arguments? It asks 30 questions in Dutch and Engl
 each. The server runs its real code on made-up news, and plain code compares the tool calls with
 the expected ones.
 
-### First score
+### Scores
 
-23 December 2026, `claude-sonnet-5-6` at medium effort, Claude Code 2.1.357, server at `012ee3d`:
+Both runs use `claude-sonnet-5-6` at medium effort and Claude Code 2.1.357:
 
-| Questions | Passed |
-|---|---|
-| Without the known gaps | **57 of 75 runs (76%)** |
-| Known gaps | 0 of 15 |
+| Questions | 23 December 2026, regraded | 24 December 2026 |
+|---|---|---|
+| The 25 original ones | 66/75 (88%) | **65/75 (87%)** |
+| 5 that need the new features | 0/15 | **15/15 (100%)** |
 
-Of the 18 failures outside the known gaps, 12 come from an expectation that is debatable: Claude
-opened articles after a search that I counted as enough. The known gaps are five questions that
-need something the server can't do yet, such as asking for page two.
+Between the runs, the server got paging, several sources per call, search in the Belgian headlines,
+sorting by relevance and a length limit for articles. That fixed the five questions that needed
+them. The others stayed about the same.
+
+The first run originally scored 57 of 75 (76%). Some questions counted opening any article after a
+search as wrong. They now allow up to five, and the same calls were graded again.
+
+The 10 failures in the latest run: opening all 15 search results (3), searching the Guardian for De
+Standaard's archive (3), searching for "Gent" instead of using the Gent section (3), and opening
+articles when only the latest stories were asked for (1).
 
 ### What it doesn't tell you
 
@@ -194,7 +206,7 @@ need something the server can't do yet, such as asking for page two.
 - Small differences: with three runs per question, a change of a few points can be chance.
 
 [More about the eval](docs/eval.md): every kind of failure, all the limits and how to run it. Every
-run is in the [full results](evals/news/results/2026-12-23-claude-sonnet-5-6-012ee3d.md).
+run is in the [full results](evals/news/results/2026-12-24-claude-sonnet-5-6-96902cb.md).
 
 ## Configuration
 
@@ -213,8 +225,9 @@ variable.
 
 ## Design notes
 
-[Design notes](docs/design-notes.md) covers the adapter interface, validation, retries, rate
-limiting, caching, errors, API key handling and logging.
+[Design notes](docs/design-notes.md) covers the adapter interface, calls to several sources,
+searching the Belgian headlines, validation, retries, rate limiting, caching, errors, API key
+handling and logging.
 
 ## Development
 
@@ -255,7 +268,6 @@ These are not in the first version:
 - Topic tracking: remember topics and report what's new since last time.
 - More sources, such as French-language Belgian media (Le Soir, RTBF) and Belga.
 - Conditional requests (`ETag` / `If-Modified-Since`) for feeds that support them.
-- Searching across the cached RSS items.
 - A persistent cache that survives restarts.
 
 ## Contributing

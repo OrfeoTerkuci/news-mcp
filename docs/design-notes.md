@@ -7,6 +7,28 @@ provides `latest`, `search`, `get_article` and an `info` description of what it 
 server routes by source id and doesn't know whether a source is an API or a feed. Adding a
 source means writing one adapter and adding a config entry.
 
+**Several sources in one call.** `search_news` and `latest_headlines` take one source id or a list.
+The server asks the sources at the same time.
+- A source that fails is listed under `failed`, next to the others' results. The call is only an
+  error if every source failed.
+- `limit`, `page` and `page_size` count per source, so a busy source can't push out a quiet one.
+- Newest-first results are merged. Relevance can't be compared between sources, so results sorted
+  that way stay grouped by source.
+
+**Searching the Belgian headlines.** The publishers offer no search, so `matching.py` searches the
+headlines and teasers of the current feed, which is cached. There is no archive and no scraping.
+- It reads the same syntax as the Guardian's search: `AND`, `OR`, `NOT`, brackets and phrases.
+- Dutch joins words, so "staking" also finds "spoorstaking". Words of up to four letters only match
+  whole words, or "Gent" would find "intelligentie".
+- Sorted by relevance, a match in the headline counts double.
+
+**Headline-only search.** The Guardian's search also matches passing mentions in the text.
+`headline_only` avoids those, through the API's `query-fields` parameter.
+
+**Long articles.** `get_article` returns the full text unless `max_words` is given, so nothing is
+cut without asking. A cut text says which words it holds and which `start_word` gets the rest. The
+cache keeps the full article, so the next part takes no Guardian call.
+
 **Validation at the boundary.** Each adapter parses what its upstream sends into lenient
 Pydantic wire models. These ignore unknown fields, so additions upstream don't break anything.
 The adapter then converts them to strict output models: frozen, no extra fields, timezone-aware
